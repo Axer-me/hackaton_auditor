@@ -1,0 +1,29 @@
+{
+  "note": "Эталонная разметка демонстрационного комплекта. Движок проверки этот файл не читает: сверка нужна только чтобы показать, какие заранее известные расхождения нашлись.",
+  "issues": [
+    {"id": "arith-t02", "type": "arithmetic", "item_id": "T-02", "note": "12 ч × 2 000 = 24 000, в калькуляции 30 000"},
+    {"id": "arith-t04", "type": "arithmetic", "item_id": "T-04", "note": "5 ч × 2 000 = 10 000, в калькуляции 15 000"},
+    {"id": "total", "type": "total_mismatch", "note": "верная сумма позиций 236 000, итог калькуляции 240 000"},
+    {"id": "hours-t01", "type": "hours_mismatch", "item_id": "T-01", "note": "40 ч в заявке и калькуляции, 36 ч в отчёте"},
+    {"id": "hours-t03", "type": "hours_mismatch", "item_id": "T-03", "note": "25 ч в калькуляции, 30 ч в отчёте"},
+    {"id": "cost-t02", "type": "cost_mismatch", "item_id": "T-02"},
+    {"id": "cost-t04", "type": "cost_mismatch", "item_id": "T-04"},
+    {"id": "category-t01", "type": "category_mismatch", "item_id": "T-01", "note": "Аналитика против Разработка"},
+    {"id": "name-t02", "type": "name_mismatch", "item_id": "T-02"},
+    {"id": "deadline-t03", "type": "deadline_mismatch", "item_id": "T-03", "note": "12.04.2024 в постановке, 19.04.2024 в остальных"},
+    {"id": "missing-t05", "type": "missing_in_report", "item_id": "T-05"},
+    {"id": "extra-t07", "type": "extra_in_report", "item_id": "T-07"},
+    {"id": "dup-t04", "type": "duplicate_item", "item_id": "T-04"},
+    {"id": "app-no", "type": "identifier_mismatch", "field": "application_number"},
+    {"id": "contract", "type": "identifier_mismatch", "field": "contract_number"},
+    {"id": "period", "type": "period_mismatch"},
+    {"id": "req-roles", "type": "requirement_gap", "contains": "Матрица ролей"},
+    {"id": "req-fields", "type": "requirement_gap", "contains": "номенклатура"},
+    {"id": "exp-license", "type": "expense_without_proof", "contains": "Лицензия"},
+    {"id": "exp-dup", "type": "duplicate_proof"},
+    {"id": "exp-amount", "type": "expense_amount_mismatch", "contains": "Представительские"},
+    {"id": "exp-extra-lic", "type": "expense_not_in_calculation", "contains": "Лицензия"},
+    {"id": "exp-extra-rep", "type": "expense_not_in_calculation", "contains": "Представительские"},
+    {"id": "images", "type": "near_duplicate_image"}
+  ]
+}

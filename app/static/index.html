@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Аудитор отчётности</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231c211c'/%3E%3Cpath d='M8 16.5 13.2 22 24 10' fill='none' stroke='%23d6ef6a' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32"><path d="M7 16.5 13 23 25 9" /></svg>
+        </span>
+        <div>
+          <strong>Аудитор</strong>
+          <span>отчётности подрядчика</span>
+        </div>
+      </div>
+
+      <p class="side-lead">Сверяет заявку, калькуляцию, постановку и отчёт. Решение остаётся за специалистом.</p>
+
+      <button class="primary" id="demo-button" type="button">Открыть демонстрационный комплект</button>
+
+      <form id="upload-form">
+        <label class="drop" id="drop">
+          <input id="file-input" type="file" multiple accept=".docx,.xlsx,.pdf,.png,.jpg,.jpeg,.webp,.csv,.txt" />
+          <span class="drop-title">Свои документы</span>
+          <span class="drop-note">docx, xlsx, pdf, csv, изображения</span>
+        </label>
+        <ul class="files" id="file-list"></ul>
+        <button class="secondary" id="check-button" type="submit" disabled>Проверить комплект</button>
+      </form>
+
+      <p class="side-foot">Файлы не отправляются во внешние сервисы. Проверка идёт на этом компьютере.</p>
+    </aside>
+
+    <main>
+      <header class="top">
+        <div>
+          <p class="eyebrow">Локальная первичная проверка</p>
+          <h1 id="heading">Загрузите комплект или откройте пример</h1>
+          <p class="lede" id="lede">Инструмент показывает места, которые стоит открыть вручную: суммы, часы, пропущенные работы, реквизиты и подтверждения.</p>
+        </div>
+        <button class="ghost" id="print-button" type="button" hidden>Печать</button>
+      </header>
+
+      <p class="banner" id="banner" hidden></p>
+      <section class="stats" id="stats" hidden></section>
+      <section class="recall" id="recall" hidden></section>
+
+      <div class="toolbar" id="toolbar" hidden>
+        <div class="filters" id="filters" role="tablist"></div>
+        <label class="search">
+          <span>Поиск</span>
+          <input id="search" type="search" placeholder="Код, сумма, документ" />
+        </label>
+      </div>
+
+      <section id="findings"></section>
+      <section id="tasks"></section>
+      <section id="expenses"></section>
+      <section id="documents"></section>
+    </main>
+  </div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
