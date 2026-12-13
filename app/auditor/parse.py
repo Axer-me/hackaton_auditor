@@ -74,6 +74,7 @@ def classify(doc: RawDoc) -> str:
     if doc.error and not doc.paragraphs and not doc.tables:
         return "unknown"
     scores = {role: 0 for role in ROLE_LABELS if role != "unknown"}
+    filename_hit = False
     fname = norm(doc.name)
     lower_name = doc.name.lower()
     rules = (
@@ -87,6 +88,7 @@ def classify(doc: RawDoc) -> str:
     for role, keys in rules:
         if any(key in fname or key in lower_name for key in keys):
             scores[role] += 5
+            filename_hit = True
     if doc.suffix in IMAGE_SUFFIXES:
         scores["evidence"] += 6
     head = norm("\n".join(doc.paragraphs[:40]))
@@ -104,10 +106,11 @@ def classify(doc: RawDoc) -> str:
                 scores[role] += 3
     for table in doc.tables:
         kind = table_kind(table.headers)
+        weight = 5 if not filename_hit else 2
         if kind == "works":
-            scores["calculation"] += 2
+            scores["calculation"] += weight
         elif kind == "expenses":
-            scores["expenses"] += 3
+            scores["expenses"] += weight + 1
         elif kind == "approved_expenses":
             scores["calculation"] += 1
     best_role = max(scores, key=scores.get)
@@ -242,6 +245,36 @@ def _parse_pdf(doc: RawDoc) -> None:
         chunks.append(page.extract_text() or "")
     text = "\n".join(chunks)
     doc.paragraphs = [line.strip() for line in text.splitlines() if line.strip()]
+    _parse_pdf_tables(doc)
+
+
+def _parse_pdf_tables(doc: RawDoc) -> None:
+    try:
+        import pdfplumber
+    except ImportError:
+        return
+    try:
+        pdf = pdfplumber.open(doc.path)
+    except Exception:
+        return
+    with pdf:
+        index = len(doc.tables)
+        for page in pdf.pages:
+            for table in page.extract_tables() or []:
+                rows = []
+                for row in table:
+                    if not row:
+                        continue
+                    values = [re.sub(r"\s+", " ", (cell or "")).strip() for cell in row]
+                    if any(values):
+                        rows.append(values)
+                if len(rows) < 2:
+                    continue
+                index += 1
+                header_row, headers, data = _split_header(rows)
+                doc.tables.append(
+                    RawTable(sheet=None, index=index, header_row=header_row, headers=headers, rows=data)
+                )
 
 
 def _parse_csv(doc: RawDoc) -> None:

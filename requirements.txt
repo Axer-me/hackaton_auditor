@@ -7,3 +7,5 @@ pypdf==5.1.0
 rapidfuzz==3.11.0
 pillow==11.0.0
 pytesseract==0.3.13
+fastembed==0.7.4
+pdfplumber==0.11.9

@@ -35,7 +35,11 @@ def test_demo_package_finds_planted_issues():
     missed = [issue["id"] for issue in key["issues"] if not any(_covers(finding, issue) for finding in report["findings"])]
     assert not missed, _debug(report, missed)
     gaps = [finding for finding in report["findings"] if finding["type"] == "requirement_gap"]
-    assert len(gaps) == 2
+    texts = " ".join(finding["explanation"] for finding in gaps)
+    assert "Матрица ролей" in texts
+    assert "номенклатура" in texts
+    assert any(finding.get("item_id") == "T-06" for finding in gaps)
+    assert len(gaps) == 3
     assert {finding["item_id"] for finding in report["findings"] if finding["type"] == "arithmetic"} == {"T-02", "T-04"}
     assert not any(finding["type"] == "name_mismatch" and finding["item_id"] == "T-06" for finding in report["findings"])
     assert not any(finding["type"] == "package_incomplete" for finding in report["findings"])

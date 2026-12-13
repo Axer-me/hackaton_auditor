@@ -15,6 +15,7 @@ from app.auditor.textutil import (
     cell_to_text,
     clip,
     is_total_name,
+    norm,
     norm_item_id,
     parse_date,
     parse_number,
@@ -86,6 +87,7 @@ class EvidenceDoc:
 class Requirement:
     text: str
     location: dict
+    item_id: str | None = None
 
 
 @dataclass
@@ -131,6 +133,8 @@ def extract_facts(doc: RawDoc) -> DocFacts:
         return facts
     _extract_tables(doc, facts)
     _extract_prose(doc, facts)
+    _extract_list_works(doc, facts)
+    _requirements_from_results(facts)
     if doc.role == "evidence":
         text = doc.text
         facts.evidence = EvidenceDoc(
@@ -145,6 +149,59 @@ def extract_facts(doc: RawDoc) -> DocFacts:
         if rates:
             facts.rate = rates[len(rates) // 2]
     return facts
+
+
+LIST_ITEM_RE = re.compile(r"^\s*(?:\d+[.)]|[—–\-•*])\s+(.+)$")
+HOURS_IN_LINE_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*ч(?:ас(?:а|ов)?)?\.?(?:\b|$)", re.IGNORECASE)
+
+
+def _extract_list_works(doc: RawDoc, facts: DocFacts) -> None:
+    if doc.role in {"expenses", "evidence"}:
+        return
+    if any(table_kind(table.headers) == "works" for table in doc.tables):
+        return
+    for index, line in enumerate(doc.paragraphs, start=1):
+        match = LIST_ITEM_RE.match(line)
+        if not match:
+            continue
+        body = match.group(1).strip()
+        code = item_id_from_text(body)
+        hours_match = HOURS_IN_LINE_RE.search(body)
+        if not code and not hours_match:
+            continue
+        name = body
+        if code and name.startswith(code):
+            name = name[len(code):].lstrip(" .—–-")
+        if hours_match:
+            name = HOURS_IN_LINE_RE.sub("", name)
+        name = re.sub(r"\s+[—–-]\s*$", "", name).strip(" .—–-") or body
+        facts.items.append(
+            WorkItem(
+                role=doc.role if doc.role in {"application", "calculation", "specification", "report"} else "calculation",
+                document=doc.name,
+                item_id=code,
+                norm_id=norm_item_id(code),
+                name=name,
+                category=None,
+                hours=parse_number(hours_match.group(1)) if hours_match else None,
+                rate=None,
+                cost=None,
+                deadline=None,
+                result=None,
+                location=locate(doc, f"фрагмент {index}", line),
+            )
+        )
+
+
+def _requirements_from_results(facts: DocFacts) -> None:
+    if facts.raw.role != "specification":
+        return
+    known = {norm(item.text) for item in facts.requirements}
+    for item in facts.items:
+        if not item.result or norm(item.result) in known:
+            continue
+        known.add(norm(item.result))
+        facts.requirements.append(Requirement(item.result, item.location, item.norm_id))
 
 
 def extract_stated_amount(text: str) -> float | None:

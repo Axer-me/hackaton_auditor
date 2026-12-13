@@ -4,13 +4,20 @@ from pathlib import Path
 
 from app.auditor.audit import build_report
 from app.auditor.extract import extract_facts
+from app.auditor.gray_zone import GrayZone, gray_zone_from_env
 from app.auditor.parse import classify, parse_file
+from app.auditor.semantic import SemanticIndex
 
 
-def run_audit(paths: list[Path]) -> dict:
+def run_audit(paths: list[Path], semantic: SemanticIndex | None = None, gray: GrayZone | None = None) -> dict:
     facts = []
     for path in paths:
         document = parse_file(path)
         document.role = classify(document)
         facts.append(extract_facts(document))
-    return build_report(facts)
+    if semantic is None:
+        semantic = SemanticIndex()
+        semantic.load()
+    if gray is None:
+        gray = gray_zone_from_env()
+    return build_report(facts, semantic, gray)

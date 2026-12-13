@@ -4,8 +4,17 @@ import re
 from dataclasses import dataclass, field
 
 from app.auditor.extract import ApprovedExpense, DocFacts, EvidenceDoc, ExpenseLine, WorkItem
+from app.auditor.gray_zone import GrayZone
 from app.auditor.images import IMAGE_DUP_THRESHOLD, hamming
 from app.auditor.parse import ROLE_LABELS
+from app.auditor.semantic import (
+    LEXICAL_EXPENSE_LOW,
+    LEXICAL_LINK_LOW,
+    LEXICAL_REQUIREMENT_LOW,
+    SEM_LOW,
+    SemanticIndex,
+    resolve_pair,
+)
 from app.auditor.textutil import (
     NAME_DIVERGENCE,
     NAME_LINK,
@@ -33,6 +42,7 @@ TYPE_LABELS = {
     "extra_in_report": "Лишняя работа",
     "duplicate_item": "Повтор позиции",
     "requirement_gap": "Требование",
+    "semantic_review": "Смысловая проверка",
     "identifier_mismatch": "Реквизиты",
     "expense_without_proof": "Расход без подтверждения",
     "duplicate_proof": "Повтор подтверждения",
@@ -68,20 +78,26 @@ class Cluster:
         return self.items[0].name if self.items else self.key or "Задача"
 
 
-def build_report(facts_list: list[DocFacts]) -> dict:
+def build_report(
+    facts_list: list[DocFacts],
+    semantic: SemanticIndex | None = None,
+    gray: GrayZone | None = None,
+) -> dict:
+    semantic = semantic if semantic is not None else SemanticIndex()
+    gray = gray if gray is not None else GrayZone(judge=None)
     findings: list[dict] = []
     items = [item for facts in facts_list for item in facts.items]
-    clusters = cluster_items(items)
+    clusters = cluster_items(items, semantic, gray, findings)
     _check_read_errors(facts_list, findings)
     _check_package(facts_list, findings)
     _check_arithmetic(facts_list, findings)
     _check_anomalies(facts_list, findings)
     _check_totals(facts_list, findings)
-    _check_clusters(clusters, findings)
+    _check_clusters(clusters, findings, semantic)
     _check_identifiers(facts_list, findings)
     _check_periods(facts_list, findings)
-    _check_requirements(facts_list, findings)
-    expenses = _check_expenses(facts_list, findings)
+    _check_requirements(facts_list, findings, semantic, gray)
+    expenses = _check_expenses(facts_list, findings, semantic, gray)
     _check_images(facts_list, findings)
     findings.sort(key=lambda item: ({"critical": 0, "warning": 1, "info": 2}[item["severity"]], item["type"], item["title"]))
     for index, finding in enumerate(findings, start=1):
@@ -107,7 +123,7 @@ def build_report(facts_list: list[DocFacts]) -> dict:
         "engine": {
             "name": "rule-auditor",
             "version": "1.0",
-            "llm": False,
+            "llm": gray.enabled,
             "offline": True,
             "checks": [
                 "Извлечение таблиц, реквизитов, сроков и требований",
@@ -117,11 +133,23 @@ def build_report(facts_list: list[DocFacts]) -> dict:
                 "Поиск требований постановки в тексте отчёта",
                 "Расходы, подтверждающие файлы и близкие изображения",
             ],
+            "layers": {
+                "rules": True,
+                "embeddings": semantic.enabled,
+                "llm": gray.enabled,
+                "llm_calls": gray.used,
+                "llm_gray_total": gray.seen,
+            },
         },
     }
 
 
-def cluster_items(items: list[WorkItem]) -> list[Cluster]:
+def cluster_items(
+    items: list[WorkItem],
+    semantic: SemanticIndex,
+    gray: GrayZone,
+    findings: list[dict],
+) -> list[Cluster]:
     grouped: dict[str, Cluster] = {}
     loose: list[WorkItem] = []
     for item in items:
@@ -132,19 +160,95 @@ def cluster_items(items: list[WorkItem]) -> list[Cluster]:
     clusters = list(grouped.values())
     for item in loose:
         best: Cluster | None = None
-        best_score = 0.0
+        best_lexical = -1.0
+        best_semantic: float | None = None
+        best_name = ""
         for cluster in clusters:
+            if cluster.key and item.norm_id and cluster.key != item.norm_id:
+                continue
             for other in cluster.items:
-                score = similarity(item.name, other.name)
-                if score > best_score:
-                    best_score = score
+                lexical = similarity(item.name, other.name)
+                meaning = semantic.score(item.name, other.name)
+                rank = max(lexical, meaning or 0)
+                if rank > max(best_lexical, best_semantic or 0):
                     best = cluster
-        if best is not None and best_score >= NAME_LINK:
+                    best_lexical = lexical
+                    best_semantic = meaning
+                    best_name = other.name
+        decision = "nomatch"
+        if best is not None and best_lexical >= 0:
+            decision = resolve_pair(
+                best_lexical,
+                best_semantic,
+                lexical_high=NAME_LINK,
+                lexical_low=LEXICAL_LINK_LOW,
+            )
+            if decision == "gray":
+                verdict = gray.ask(item.name, best_name)
+                decision = _apply_gray_link(findings, item, best_name, best_lexical, best_semantic, verdict)
+        if decision == "match" and best is not None:
             best.items.append(item)
             continue
         clusters.append(Cluster(None, [item]))
     clusters.sort(key=lambda cluster: (cluster.key is None, cluster.key or cluster.title))
     return clusters
+
+
+def _apply_gray_link(findings, item, other_name, lexical, meaning, verdict) -> str:
+    if verdict is not None and verdict.same:
+        _add(
+            findings,
+            type_="semantic_review",
+            severity="info",
+            confidence=0.62,
+            title="Похоже, это одна работа без общего кода",
+            explanation=(
+                f"«{item.name}» и «{other_name}» попали в серую полосу. "
+                "Модель считает, что это одна работа. Это не окончательное решение."
+            ),
+            recommendation="Сверьте обе формулировки и решите, одна это позиция или две.",
+            locations=[item.location],
+            lexical_score=lexical,
+            semantic_score=meaning,
+            judgment="same",
+            quotes=[verdict.quote_left, verdict.quote_right],
+        )
+        return "match"
+    if verdict is not None:
+        _add(
+            findings,
+            type_="semantic_review",
+            severity="info",
+            confidence=0.62,
+            title="Похоже, это разные работы",
+            explanation=(
+                f"«{item.name}» и «{other_name}» попали в серую полосу. "
+                "Модель не считает их одной работой. Это не окончательное решение."
+            ),
+            recommendation="Если это всё же одна позиция, заведите ей общий код.",
+            locations=[item.location],
+            lexical_score=lexical,
+            semantic_score=meaning,
+            judgment="different",
+            quotes=[verdict.quote_left, verdict.quote_right],
+        )
+        return "nomatch"
+    _add(
+        findings,
+        type_="semantic_review",
+        severity="info",
+        confidence=0.5,
+        title="Возможно, это одна работа. Нужен человек",
+        explanation=(
+            f"«{item.name}» и «{other_name}» не разобраны уверенно ни словами, ни эмбеддингом. "
+            "Модель не дала опоры на цитаты или не была вызвана."
+        ),
+        recommendation="Сверьте формулировки вручную.",
+        locations=[item.location],
+        lexical_score=lexical,
+        semantic_score=meaning,
+    )
+    return "nomatch"
 
 
 def _check_read_errors(facts_list: list[DocFacts], findings: list[dict]) -> None:
@@ -307,11 +411,11 @@ def _check_totals(facts_list: list[DocFacts], findings: list[dict]) -> None:
     )
 
 
-def _check_clusters(clusters: list[Cluster], findings: list[dict]) -> None:
+def _check_clusters(clusters: list[Cluster], findings: list[dict], semantic: SemanticIndex) -> None:
     for cluster in clusters:
         _check_duplicate(cluster, findings)
         _check_presence(cluster, findings)
-        _check_names(cluster, findings)
+        _check_names(cluster, findings, semantic)
         _check_categories(cluster, findings)
         _check_hours(cluster, findings)
         _check_costs(cluster, findings)
@@ -372,7 +476,7 @@ def _check_presence(cluster: Cluster, findings: list[dict]) -> None:
         )
 
 
-def _check_names(cluster: Cluster, findings: list[dict]) -> None:
+def _check_names(cluster: Cluster, findings: list[dict], semantic: SemanticIndex) -> None:
     named = [item for item in cluster.items if item.name]
     worst = None
     worst_score = 101.0
@@ -385,19 +489,29 @@ def _check_names(cluster: Cluster, findings: list[dict]) -> None:
     if worst is None or worst_score >= NAME_DIVERGENCE:
         return
     left, right, score = worst
+    meaning = semantic.score(left.name, right.name)
+    severity = "critical" if meaning is not None and meaning <= SEM_LOW else "warning"
+    meaning_note = ""
+    if meaning is not None:
+        meaning_note = f" Смысловая близость {meaning:.0f} из 100. Она не отменяет это замечание."
+        if meaning <= SEM_LOW:
+            meaning_note += " Смысл тоже далёкий: проверьте, не попал ли в строку чужой код."
     _add(
         findings,
         type_="name_mismatch",
-        severity="warning",
+        severity=severity,
         confidence=0.8 if score < 55 else 0.68,
         title=f"{cluster.key or 'Задача'}: формулировки разошлись",
         explanation=(
-            f"Код совпадает, а названия заметно различаются (близость {score:.0f} из 100). "
+            f"Код совпадает, а названия заметно различаются (близость слов {score:.0f} из 100). "
             f"{ROLE_LABELS.get(left.role, left.role)}: «{left.name}». {ROLE_LABELS.get(right.role, right.role)}: «{right.name}»."
+            f"{meaning_note}"
         ),
         recommendation="Убедитесь, что это одна и та же работа, а не чужой код, скопированный в строку.",
         item_id=cluster.key,
         locations=[left.location, right.location],
+        lexical_score=score,
+        semantic_score=meaning,
     )
 
 
@@ -610,7 +724,7 @@ def _check_periods(facts_list: list[DocFacts], findings: list[dict]) -> None:
     )
 
 
-def _check_requirements(facts_list: list[DocFacts], findings: list[dict]) -> None:
+def _check_requirements(facts_list: list[DocFacts], findings: list[dict], semantic: SemanticIndex, gray: GrayZone) -> None:
     requirements = [req for facts in facts_list for req in facts.requirements]
     if not requirements:
         return
@@ -641,46 +755,108 @@ def _check_requirements(facts_list: list[DocFacts], findings: list[dict]) -> Non
                 text = " ".join(cell for cell in cells if cell)
                 if text:
                     corpus.append((text, item_location_from_row(facts, table, excel_row, text)))
+    report_ids = {
+        item.norm_id
+        for facts in facts_list
+        if facts.raw.role == "report"
+        for item in facts.items
+        if item.norm_id
+    }
     for requirement in requirements:
+        if requirement.item_id and requirement.item_id not in report_ids:
+            continue
         best_score = 0.0
+        best_semantic: float | None = None
         best_place = None
         best_text = ""
         for text, place in corpus:
             score = coverage_score(requirement.text, text)
-            if score > best_score:
+            meaning = semantic.score(requirement.text, text)
+            rank = max(score, meaning or 0)
+            if rank > max(best_score, best_semantic or 0):
                 best_score = score
+                best_semantic = meaning
                 best_place = place
                 best_text = text
-        if best_score >= REQUIREMENT_COVERED:
+        decision = resolve_pair(
+            best_score,
+            best_semantic,
+            lexical_high=REQUIREMENT_COVERED,
+            lexical_low=LEXICAL_REQUIREMENT_LOW,
+        )
+        if decision == "match":
             continue
+        demand = requirement.text.rstrip(".")
         locations = [requirement.location]
-        closest = ""
-        if best_place is not None and best_text:
+        if best_place is not None:
             locations.append(best_place)
-            closest = f" Ближайший фрагмент отчёта (близость {best_score:.0f} из 100): «{best_text[:240]}»."
+        if decision == "gray":
+            _review_requirement(findings, gray, demand, best_text, best_score, best_semantic, locations)
+            continue
+        closest = ""
+        if best_text:
+            closest = f" Ближайший фрагмент отчёта (близость слов {best_score:.0f} из 100): «{best_text[:240]}»."
         else:
             closest = " В отчёте сопоставимый фрагмент не найден."
-        demand = requirement.text.rstrip(".")
         _add(
             findings,
             type_="requirement_gap",
-            severity="warning" if best_score < 58 else "info",
-            confidence=0.84 if best_score < 58 else 0.58,
+            severity="warning" if best_score < LEXICAL_REQUIREMENT_LOW else "info",
+            confidence=0.84 if best_score < LEXICAL_REQUIREMENT_LOW else 0.58,
             title="Не закрыто: " + clip(demand, 90),
             explanation=f"Постановка требует: «{demand}».{closest}",
             recommendation="Найдите в отчёте результат по этому пункту или зафиксируйте, что требование не закрыто.",
             locations=locations,
+            item_id=requirement.item_id,
+            lexical_score=best_score,
+            semantic_score=best_semantic,
         )
 
 
-def _check_expenses(facts_list: list[DocFacts], findings: list[dict]) -> list[dict]:
+def _review_requirement(findings, gray: GrayZone, demand, best_text, lexical, meaning, locations) -> None:
+    verdict = gray.ask(demand, best_text) if best_text else None
+    if verdict is None:
+        _add(
+            findings,
+            type_="semantic_review",
+            severity="info",
+            confidence=0.5,
+            title="Требование в серой зоне: " + clip(demand, 80),
+            explanation="Слова и эмбеддинг не дали уверенного ответа. Модель не оперлась на цитаты или не вызывалась. Это не окончательное решение.",
+            recommendation="Проверьте ближайший фрагмент отчёта вручную.",
+            locations=locations,
+            lexical_score=lexical,
+            semantic_score=meaning,
+        )
+        return
+    same = verdict.same
+    _add(
+        findings,
+        type_="semantic_review",
+        severity="info" if same else "warning",
+        confidence=0.62,
+        title=("Похоже, требование закрыто: " if same else "Похоже, требование не закрыто: ") + clip(demand, 70),
+        explanation=(
+            "Модель сравнила требование и ближайший фрагмент отчёта. "
+            "Это не окончательное решение и не критичное замечание."
+        ),
+        recommendation="Сверьте две цитаты и решите, закрыт ли пункт.",
+        locations=locations,
+        lexical_score=lexical,
+        semantic_score=meaning,
+        judgment="same" if same else "different",
+        quotes=[verdict.quote_left, verdict.quote_right],
+    )
+
+
+def _check_expenses(facts_list: list[DocFacts], findings: list[dict], semantic: SemanticIndex, gray: GrayZone) -> list[dict]:
     approved = [row for facts in facts_list for row in facts.approved]
     evidences = [facts.evidence for facts in facts_list if facts.evidence is not None]
     view = []
     linked: dict[str, list[tuple[ExpenseLine, EvidenceDoc | None]]] = {}
     for facts in facts_list:
         for expense in facts.expenses:
-            match_name, match_score = _match_approved(expense.name, approved)
+            match_name, match_score, meaning = _match_approved(expense.name, approved, semantic, gray, findings)
             evidence = _find_evidence(expense.proof, evidences)
             view.append(
                 {
@@ -690,6 +866,7 @@ def _check_expenses(facts_list: list[DocFacts], findings: list[dict]) -> list[di
                     "document": expense.document,
                     "approved_match": match_name,
                     "match_score": match_score,
+                    "semantic_score": meaning,
                     "evidence_amount": evidence.amount if evidence else None,
                     "evidence_document": evidence.document if evidence else None,
                 }
@@ -803,19 +980,71 @@ def _documents_brief(facts_list: list[DocFacts]) -> list[dict]:
     return preview_documents(facts_list)
 
 
-def _match_approved(name: str, approved: list[ApprovedExpense]) -> tuple[str | None, float]:
+def _match_approved(
+    name: str,
+    approved: list[ApprovedExpense],
+    semantic: SemanticIndex,
+    gray: GrayZone,
+    findings: list[dict],
+) -> tuple[str | None, float, float | None]:
     best_name = None
     best_score = 0.0
+    best_meaning: float | None = None
+    synonym_hit = False
     for row in approved:
         score = similarity(name, row.name)
-        if _same_group(name, row.name):
-            score = max(score, 70.0)
-        if score > best_score:
+        meaning = semantic.score(name, row.name)
+        grouped = _same_group(name, row.name)
+        rank = max(score, 70.0 if grouped else 0, meaning or 0)
+        if rank > max(best_score, best_meaning or 0):
             best_score = score
+            best_meaning = meaning
             best_name = row.name
-    if best_score < 62:
-        return None, best_score
-    return best_name, best_score
+            synonym_hit = grouped
+    if synonym_hit or best_score >= 62:
+        return best_name, best_score, best_meaning
+    decision = resolve_pair(
+        best_score,
+        best_meaning,
+        lexical_high=62,
+        lexical_low=LEXICAL_EXPENSE_LOW,
+    )
+    if decision == "match":
+        return best_name, best_score, best_meaning
+    if decision == "gray" and best_name:
+        verdict = gray.ask(name, best_name)
+        if verdict is not None and verdict.same:
+            _add(
+                findings,
+                type_="semantic_review",
+                severity="info",
+                confidence=0.62,
+                title=f"Похоже, «{name}» относится к согласованной статье",
+                explanation="Модель сопоставила расход со статьёй калькуляции. Это не окончательное решение.",
+                recommendation="Проверьте, та ли это статья возмещения.",
+                locations=[],
+                lexical_score=best_score,
+                semantic_score=best_meaning,
+                judgment="same",
+                quotes=[verdict.quote_left, verdict.quote_right],
+            )
+            return best_name, best_score, best_meaning
+        if verdict is not None:
+            return None, best_score, best_meaning
+        _add(
+            findings,
+            type_="semantic_review",
+            severity="info",
+            confidence=0.5,
+            title=f"Статья «{name}» в серой зоне",
+            explanation="Неясно, есть ли такая статья в калькуляции. Модель не дала цитат или не вызывалась.",
+            recommendation="Сопоставьте расход со списком возмещаемых статей вручную.",
+            locations=[],
+            lexical_score=best_score,
+            semantic_score=best_meaning,
+        )
+        return best_name, best_score, best_meaning
+    return None, best_score, best_meaning
 
 
 def _same_group(left: str, right: str) -> bool:
@@ -884,7 +1113,23 @@ def item_location_from_row(facts: DocFacts, table, excel_row: int, text: str) ->
     }
 
 
-def _add(findings: list[dict], type_: str, severity: str, confidence: float, title: str, explanation: str, recommendation: str, locations: list[dict], item_id: str | None = None, amount_gap: float | None = None, field: str | None = None) -> None:
+def _add(
+    findings: list[dict],
+    type_: str,
+    severity: str,
+    confidence: float,
+    title: str,
+    explanation: str,
+    recommendation: str,
+    locations: list[dict],
+    item_id: str | None = None,
+    amount_gap: float | None = None,
+    field: str | None = None,
+    lexical_score: float | None = None,
+    semantic_score: float | None = None,
+    judgment: str | None = None,
+    quotes: list[str] | None = None,
+) -> None:
     finding = {
         "type": type_,
         "type_label": TYPE_LABELS.get(type_, type_),
@@ -897,6 +1142,10 @@ def _add(findings: list[dict], type_: str, severity: str, confidence: float, tit
         "item_id": item_id,
         "amount_gap": round(amount_gap, 2) if amount_gap else None,
         "locations": locations,
+        "lexical_score": None if lexical_score is None else round(lexical_score, 2),
+        "semantic_score": None if semantic_score is None else round(semantic_score, 2),
+        "judgment": judgment,
+        "quotes": quotes or [],
     }
     if field:
         finding["field"] = field

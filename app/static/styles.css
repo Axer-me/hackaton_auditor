@@ -228,6 +228,14 @@ h1 { font-size: 34px; letter-spacing: -0.04em; line-height: 1.1; max-width: 18ch
 .quote { background: #f6f2ea; border-radius: 12px; padding: 12px; }
 .quote .src { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .quote p { margin-top: 6px; font-size: 14px; }
+blockquote {
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--line);
+  color: #3c4038;
+  background: #f6f2ea;
+  border-radius: 0 10px 10px 0;
+}
 .quote a { color: var(--ok); }
 
 .panel {

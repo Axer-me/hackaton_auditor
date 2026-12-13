@@ -189,10 +189,30 @@ function findingCard(finding) {
     </div>
     <h3>${esc(finding.title)}</h3>
     <p class="explain">${esc(finding.explanation)}</p>
+    ${scoreLine(finding)}
+    ${judgmentLine(finding)}
     <p class="advice">${esc(finding.recommendation)}</p>
     <button class="toggle" type="button" data-open="${finding.id}">${open ? "Скрыть основание" : "Показать основание"}</button>
     ${quotes}
   </article>`;
+}
+
+function scoreLine(finding) {
+  const bits = [];
+  if (finding.lexical_score != null) bits.push(`близость слов ${Math.round(finding.lexical_score)} из 100`);
+  if (finding.semantic_score != null) bits.push(`смысловая близость ${Math.round(finding.semantic_score)} из 100`);
+  return bits.length ? `<p class="explain">${esc(bits.join(", "))}.</p>` : "";
+}
+
+function judgmentLine(finding) {
+  const quotes = (finding.quotes || []).map((item) => `<blockquote>${esc(item)}</blockquote>`).join("");
+  if (!finding.judgment && !quotes) return "";
+  const labels = {
+    same: "Похоже, одно и то же. Это не окончательное решение и не критичное замечание.",
+    different: "Похоже, это не одно и то же. Это не окончательное решение и не критичное замечание.",
+  };
+  const text = labels[finding.judgment] || "";
+  return `${text ? `<p class="advice">${esc(text)}</p>` : ""}${quotes}`;
 }
 
 function quote(location) {
@@ -256,7 +276,10 @@ function renderExpenses() {
 
 function renderDocuments() {
   const docs = state.report.documents || [];
-  $("documents").innerHTML = `<section class="panel"><h2>Что прочитано</h2><p class="hint">${esc((state.report.engine.checks || []).join(" · "))}</p>${docs.map(documentCard).join("")}</section>`;
+  const layers = state.report.layers || {};
+  const watched = layers.llm_gray_total ? ` Модель посмотрела ${layers.llm_calls} из ${layers.llm_gray_total}.` : "";
+  const status = `Правила: включены. Эмбеддинги: ${layers.embeddings ? "включены" : "выключены"}. Языковая модель: ${layers.llm ? "включена" : "выключена"}.${watched}`;
+  $("documents").innerHTML = `<section class="panel"><h2>Что прочитано</h2><p class="hint">${esc(status)} ${esc((state.report.engine.checks || []).join(" · "))}</p>${docs.map(documentCard).join("")}</section>`;
 }
 
 function documentCard(doc) {
