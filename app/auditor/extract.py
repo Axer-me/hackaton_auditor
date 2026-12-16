@@ -155,6 +155,29 @@ LIST_ITEM_RE = re.compile(r"^\s*(?:\d+[.)]|[—–\-•*])\s+(.+)$")
 HOURS_IN_LINE_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*ч(?:ас(?:а|ов)?)?\.?(?:\b|$)", re.IGNORECASE)
 
 
+_MONTHS = {
+    "январь",
+    "февраль",
+    "март",
+    "апрель",
+    "май",
+    "июнь",
+    "июль",
+    "август",
+    "сентябрь",
+    "октябрь",
+    "ноябрь",
+    "декабрь",
+}
+
+
+def _plausible_work_name(name: str) -> bool:
+    text = norm(name)
+    if not text or text in _MONTHS or re.fullmatch(r"\d+", text):
+        return False
+    return len(text) >= 4
+
+
 def _extract_list_works(doc: RawDoc, facts: DocFacts) -> None:
     if doc.role in {"expenses", "evidence"}:
         return
@@ -276,6 +299,8 @@ def _add_work(doc: RawDoc, facts: DocFacts, mapped: dict[str, str], place: dict)
         return
     if is_total_name(name) or is_total_name(raw_id):
         return
+    if not _plausible_work_name(name or raw_id):
+        return
     facts.items.append(
         WorkItem(
             role=doc.role,
@@ -304,12 +329,16 @@ def _extract_prose(doc: RawDoc, facts: DocFacts) -> None:
         place = locate(doc, f"фрагмент {index}", line)
         for match in APP_RE.finditer(line):
             value = match.group(1).strip(" .,;")
+            if not re.search(r"\d", value):
+                continue
             key = value.upper()
             if key not in seen_apps:
                 seen_apps.add(key)
                 facts.application_numbers.append(LabeledValue(value, place))
         for match in CONTRACT_RE.finditer(line):
             value = match.group(1).strip(" .,;")
+            if not re.search(r"\d", value):
+                continue
             key = value.upper()
             if key not in seen_contracts:
                 seen_contracts.add(key)

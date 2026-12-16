@@ -1,5 +1,7 @@
 .venv/
 models/
+customer_docs/
+drive-download-*.zip
 __pycache__/
 .pytest_cache/
 *.pyc

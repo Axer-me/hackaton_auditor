@@ -144,6 +144,11 @@ def build_report(
     }
 
 
+def _too_short_to_link(name: str) -> bool:
+    text = norm(name)
+    return len(text) < 8
+
+
 def cluster_items(
     items: list[WorkItem],
     semantic: SemanticIndex,
@@ -168,7 +173,7 @@ def cluster_items(
                 continue
             for other in cluster.items:
                 lexical = similarity(item.name, other.name)
-                meaning = semantic.score(item.name, other.name)
+                meaning = None if _too_short_to_link(item.name) or _too_short_to_link(other.name) else semantic.score(item.name, other.name)
                 rank = max(lexical, meaning or 0)
                 if rank > max(best_lexical, best_semantic or 0):
                     best = cluster
@@ -269,6 +274,8 @@ def _check_read_errors(facts_list: list[DocFacts], findings: list[dict]) -> None
 
 def _check_package(facts_list: list[DocFacts], findings: list[dict]) -> None:
     present = {facts.raw.role for facts in facts_list}
+    if present & {"contract", "financial", "act", "invoice"}:
+        return
     missing = [ROLE_LABELS[role] for role in WORK_ROLES if role not in present]
     if not missing:
         return
@@ -489,6 +496,8 @@ def _check_names(cluster: Cluster, findings: list[dict], semantic: SemanticIndex
     if worst is None or worst_score >= NAME_DIVERGENCE:
         return
     left, right, score = worst
+    if left.document == right.document:
+        return
     meaning = semantic.score(left.name, right.name)
     severity = "critical" if meaning is not None and meaning <= SEM_LOW else "warning"
     meaning_note = ""

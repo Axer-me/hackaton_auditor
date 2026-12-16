@@ -11,6 +11,18 @@ DEMO = ROOT / "samples" / "demo"
 KEY = ROOT / "samples" / "known_issues.json"
 
 
+def test_price_list_and_months_are_not_work_tasks():
+    from app.auditor.extract import _plausible_work_name
+    from app.auditor.parse import table_kind
+
+    assert table_kind(["Услуга", "Стоимость, руб."]) == "unknown"
+    assert table_kind(["Код", "Наименование задачи", "Срок выполнения"]) == "works"
+    assert table_kind(["Наименование работ", "Трудоёмкость, ч", "Ставка, руб/ч", "Стоимость, руб."]) == "works"
+    assert _plausible_work_name("май") is False
+    assert _plausible_work_name("9") is False
+    assert _plausible_work_name("Обследование процессов склада") is True
+
+
 def test_parse_number_and_cyrillic_code():
     assert parse_number("30 000") == 30000
     assert parse_number("2 000 руб./ч") == 2000

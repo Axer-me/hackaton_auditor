@@ -30,6 +30,13 @@ def read_image_text(path: Path) -> str:
         import pytesseract
     except ImportError:
         return ""
+    for candidate in (
+        Path(r"C:\Program Files\Tesseract-OCR\tesseract.exe"),
+        Path(r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe"),
+    ):
+        if candidate.exists():
+            pytesseract.pytesseract.tesseract_cmd = str(candidate)
+            break
     try:
         return pytesseract.image_to_string(Image.open(path), lang="rus+eng") or ""
     except Exception:

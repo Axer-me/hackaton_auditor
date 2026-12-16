@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import csv
+import os
 import re
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -17,6 +19,10 @@ ROLE_LABELS = {
     "calculation": "Калькуляция",
     "specification": "Постановка задач",
     "report": "Отчёт",
+    "contract": "Договор",
+    "act": "Акт",
+    "invoice": "Счёт",
+    "financial": "Финансовый отчёт",
     "expenses": "Расходы",
     "evidence": "Подтверждение",
     "unknown": "Документ",
@@ -82,8 +88,11 @@ def classify(doc: RawDoc) -> str:
         ("calculation", ("kalkul", "калькул", "смет")),
         ("specification", ("postanov", "постанов", "тз")),
         ("report", ("otchet", "otchyot", "отчет")),
+        ("contract", ("dogovor", "договор")),
+        ("act", ("akt",)),
+        ("invoice", ("upd", "упд")),
         ("expenses", ("rashod", "expense", "расход")),
-        ("evidence", ("receipt", "чек", "квитан", "schet", "счет")),
+        ("evidence", ("receipt", "чек", "квитан")),
     )
     for role, keys in rules:
         if any(key in fname or key in lower_name for key in keys):
@@ -91,12 +100,26 @@ def classify(doc: RawDoc) -> str:
             filename_hit = True
     if doc.suffix in IMAGE_SUFFIXES:
         scores["evidence"] += 6
+    if "финансов" in fname and "отчет" in fname:
+        scores["financial"] += 8
+    if "содержательн" in fname and "отчет" in fname:
+        scores["report"] += 8
+    if "договор" in fname and "отчет" not in fname:
+        scores["contract"] += 8
+    if fname.startswith("акт") or "акт сдачи" in fname or "акт прием" in fname:
+        scores["act"] += 8
+    if "счет на оплату" in fname or "счет фактура" in fname or "счет-фактура" in fname or fname.startswith("упд"):
+        scores["invoice"] += 8
     head = norm("\n".join(doc.paragraphs[:40]))
     text_rules = (
         ("application", ("заявка на выполнение", "заявка на оказание")),
         ("calculation", ("калькуляц", "расчет стоимости", "стоимость чел")),
         ("specification", ("постановка задач", "техническое задание", "требования к результату")),
         ("report", ("содержательный отчет", "отчет подряд", "сведения о выполненных")),
+        ("financial", ("финансовый отчет",)),
+        ("contract", ("договор возмездного", "предмет договора")),
+        ("act", ("акт сдачи", "акт приемки", "сдачи приемки")),
+        ("invoice", ("счет на оплату", "счет фактура", "универсальный передаточный")),
         ("expenses", ("статья расхода", "таблица расходов", "возмещаем")),
         ("evidence", ("кассовый чек", "квитанц", "итого к оплате", "счет за проживание")),
     )
@@ -127,11 +150,13 @@ def table_kind(headers: list[str]) -> str:
         return "expenses"
     if "лимит" in blob and "статья" in blob:
         return "approved_expenses"
-    work_hits = sum(
-        token in blob
-        for token in ("наименован", "трудо", "ставк", "стоимост", "категор", "задач")
+    tokens = set(blob.split())
+    labor = any(token in blob for token in ("трудо", "ставк", "чел час", "чел ч")) or bool(
+        tokens & {"час", "часов", "ч"}
     )
-    if work_hits >= 2:
+    has_code = bool(tokens & {"код", "шифр", "id"})
+    named = any(token in blob for token in ("наименован", "услуг", "работ", "задач"))
+    if named and (labor or has_code):
         return "works"
     return "unknown"
 
@@ -245,7 +270,41 @@ def _parse_pdf(doc: RawDoc) -> None:
         chunks.append(page.extract_text() or "")
     text = "\n".join(chunks)
     doc.paragraphs = [line.strip() for line in text.splitlines() if line.strip()]
+    if sum(len(line) for line in doc.paragraphs) < 40:
+        recognized = _ocr_pdf(doc.path)
+        if recognized.strip():
+            doc.paragraphs = [line.strip() for line in recognized.splitlines() if line.strip()]
+        else:
+            doc.error = (
+                "В файле нет текстового слоя, страницы выглядят как скан. "
+                "Чтобы прочитать их, нужен Tesseract с языком rus."
+            )
     _parse_pdf_tables(doc)
+
+
+def _ocr_pdf(path: Path) -> str:
+    try:
+        import pypdfium2 as pdfium
+    except ImportError:
+        return ""
+    try:
+        pdf = pdfium.PdfDocument(str(path))
+    except Exception:
+        return ""
+    from app.auditor.images import read_image_text
+
+    chunks = []
+    for index in range(len(pdf)):
+        image = pdf[index].render(scale=2).to_pil()
+        handle, temp_name = tempfile.mkstemp(suffix=".png")
+        os.close(handle)
+        temp_path = Path(temp_name)
+        try:
+            image.save(temp_path)
+            chunks.append(read_image_text(temp_path))
+        finally:
+            temp_path.unlink(missing_ok=True)
+    return "\n".join(chunk for chunk in chunks if chunk)
 
 
 def _parse_pdf_tables(doc: RawDoc) -> None:
