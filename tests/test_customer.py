@@ -20,6 +20,23 @@ def test_early_and_late_invoice():
     assert 'customer_invoice_date' not in findings(report, doc('invoice','Счет на оплату № 5 от 10.05.2026','Услуги за ноябрь 2025'))
 
 
+def test_invoice_service_month_matches_report_not_invoice_or_contract_date():
+    report=doc('financial','Период 01.11.2025 - 30.11.2025')
+    wrong=doc('invoice','Счет на оплату № 5 от 10.11.2025\n'
+                        'Оказание услуг по Договору от 11.07.2025 на 1 - 612 816,94\n'
+                        'оказание услуг по CRM – маркетингу (за октябрь)')
+    correct=doc('invoice','Счет на оплату № 6 от 29.05.2026\n'
+                          'Оказание услуг по Договору от 11.07.2025\n'
+                          'оказание услуг по CRM – маркетингу (за ноябрь)')
+    unlabeled=doc('invoice','Счет на оплату № 7 от 29.05.2026\n'
+                            'Услуги по Договору от 11.07.2025; согласование в октябре')
+    row=doc('invoice','Сервисные услуги за октябрь 2025 1 шт 100 000,00')
+    assert 'customer_invoice_period' in findings(report,wrong)
+    assert 'customer_invoice_period' in findings(report,row)
+    assert 'customer_invoice_period' not in findings(report,correct)
+    assert 'customer_invoice_period' not in findings(report,unlabeled)
+
+
 def test_completed_work_month_differs_from_report_period():
     period=doc('financial','Период 01.11.2025 - 30.11.2025')
     assert 'customer_report_month' in findings(period,doc('report','В окябре осуществлено 11 рассылок'))

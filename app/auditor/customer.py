@@ -66,6 +66,7 @@ def emit(findings, kind, title, explanation, locations, severity='warning'):
          recommendation='Сверьте указанные фрагменты и условия подписанного договора.')
     findings[-1]['type_label'] = {
         'customer_period': 'Отчётный период', 'customer_invoice_date': 'Дата счёта',
+        'customer_invoice_period': 'Период услуги в счёте',
         'customer_payment_period': 'Период платежа', 'customer_time': 'Некорректное время',
         'customer_total': 'Сумма к оплате', 'customer_profit': 'Прибыль в затратах',
         'customer_payable': 'Расчёт оплаты', 'customer_table_total': 'Итог таблицы',
@@ -103,6 +104,26 @@ def report_period(docs, findings):
              'Титульные сведения документов называют разные периоды. Проверки дат требуют уточнения периода.', [c[2] for c in candidates])
         return None
     return candidates[0] if candidates else None
+
+
+def check_invoice_service_months(docs, findings, period):
+    if not period:
+        return
+    _, end, period_place = period
+    for doc in (d for d in docs if d.role == 'invoice'):
+        for text, place in blocks(doc)[:2]:
+            for line in text.splitlines():
+                if not re.search(r'оказан\w*\s+услуг|\bуслуг\w*\b|\bработ\w*\b', line, re.I):
+                    continue
+                match = re.search(r'\bза\s+([а-яё]{3,12})(?:\s+(20\d{2}))?(?=\s*(?:\)|[,;.]|$|\d))', line, re.I)
+                if not match:
+                    continue
+                stated = month(f'{match[1]} {match[2] or end.year}')
+                if stated and stated != (end.year, end.month):
+                    emit(findings, 'customer_invoice_period', 'Месяц услуги в счёте отличается от отчётного',
+                         'В строке услуги счёта указан другой месяц. Сверьте его с отчётным периодом комплекта.',
+                         [period_place, source(place, line)])
+                    break
 
 
 def check_report_months(docs, findings, period):
@@ -429,6 +450,7 @@ def check_customer(facts_list, findings):
     if not any(d.role in {'contract', 'financial', 'act', 'invoice'} for d in docs):
         return
     period = report_period(docs, findings)
+    check_invoice_service_months(docs, findings, period)
     check_report_months(docs, findings, period)
     check_dates(docs, findings, period)
     check_references(docs, findings)

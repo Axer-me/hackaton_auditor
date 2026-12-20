@@ -1,13 +1,13 @@
 [
   {
     "package": "Договор 1 / С ошибками",
-    "seconds": 13.8,
+    "seconds": 13.9,
     "summary": {
       "documents": 5,
       "tasks": 0,
-      "findings": 16,
+      "findings": 17,
       "critical": 6,
-      "warning": 9,
+      "warning": 10,
       "info": 1,
       "amount_gap": 160900.0
     },
@@ -29,6 +29,7 @@
       "primary_missing",
       "primary_missing",
       "customer_invoice_date",
+      "customer_invoice_period",
       "customer_payment_period",
       "customer_profit",
       "customer_report_month",
@@ -101,6 +102,14 @@
       },
       {
         "type": "customer_invoice_date",
+        "severity": "warning",
+        "pages": [
+          1,
+          1
+        ]
+      },
+      {
+        "type": "customer_invoice_period",
         "severity": "warning",
         "pages": [
           1,
@@ -217,7 +226,7 @@
   },
   {
     "package": "Договор 2 / С ошибками",
-    "seconds": 10.1,
+    "seconds": 10.0,
     "summary": {
       "documents": 4,
       "tasks": 0,
@@ -431,7 +440,7 @@
   },
   {
     "package": "Договор 3 / Принятый",
-    "seconds": 15.2,
+    "seconds": 15.1,
     "summary": {
       "documents": 4,
       "tasks": 0,
