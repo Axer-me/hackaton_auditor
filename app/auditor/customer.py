@@ -75,6 +75,7 @@ def emit(findings, kind, title, explanation, locations, severity='warning'):
         'financial_calculation': 'Финансовая таблица и калькуляция',
         'customer_form': 'Форма документа',
         'customer_act_subject': 'Наименование услуги в акте',
+        'customer_act_period': 'Фактический срок в акте',
         'customer_outline': 'Структура отчёта',
         'customer_photo_date': 'Дата на фотографии',
         'customer_report_month': 'Месяц в отчёте',
@@ -123,6 +124,27 @@ def check_invoice_service_months(docs, findings, period):
                 if stated and stated != (end.year, end.month):
                     emit(findings, 'customer_invoice_period', 'Месяц услуги в счёте отличается от отчётного',
                          'В строке услуги счёта указан другой месяц. Сверьте его с отчётным периодом комплекта.',
+                         [period_place, source(place, line)])
+                    break
+
+
+def check_act_actual_period(docs, findings, period):
+    if not period:
+        return
+    expected_start, expected_end, period_place = period
+    for doc in (d for d in docs if d.role == 'act'):
+        for text, place in blocks(doc):
+            for line in text.splitlines():
+                if not re.search(r'фактический\s+срок\s+оказания\s+услуг', line, re.I):
+                    continue
+                normalized = written_dates(line.replace('«', '').replace('»', ''))
+                match = re.search(r'фактический\s+срок\s+оказания\s+услуг\s+с\s*(' + DATE + r')\s*г?\.?\s+по\s*(' + DATE + ')', normalized, re.I)
+                if not match:
+                    continue
+                actual_start, actual_end = as_date(match[1]), as_date(match[2])
+                if actual_start and actual_end and actual_start <= actual_end and (actual_start, actual_end) != (expected_start, expected_end):
+                    emit(findings, 'customer_act_period', 'Фактический срок в акте отличается от отчётного периода',
+                         'В акте прямо указан другой фактический срок оказания услуг. Сверьте его с отчётным периодом комплекта.',
                          [period_place, source(place, line)])
                     break
 
@@ -472,6 +494,7 @@ def check_customer(facts_list, findings):
         return
     period = report_period(docs, findings)
     check_invoice_service_months(docs, findings, period)
+    check_act_actual_period(docs, findings, period)
     check_report_months(docs, findings, period)
     check_dates(docs, findings, period)
     check_references(docs, findings)

@@ -37,6 +37,18 @@ def test_invoice_service_month_matches_report_not_invoice_or_contract_date():
     assert 'customer_invoice_period' not in findings(report,unlabeled)
 
 
+def test_act_actual_period_compares_with_package_period():
+    from app.auditor.parse import RawPage
+    report=doc('financial','Период 01.11.2025 - 30.11.2025')
+    wrong=doc('act')
+    wrong.raw.pages=[RawPage(2,'Фактический срок оказания услуг с «01» декабря 2025г. по «31» декабря 2025г.','text')]
+    correct=doc('act')
+    correct.raw.pages=[RawPage(2,'Фактический срок оказания услуг с «01» ноября 2025г. по «30» ноября 2025г.','text')]
+    assert 'customer_act_period' in findings(report,wrong)
+    assert 'customer_act_period' not in findings(report,correct)
+    assert 'customer_act_period' not in findings(wrong)
+
+
 def test_completed_work_month_differs_from_report_period():
     period=doc('financial','Период 01.11.2025 - 30.11.2025')
     assert 'customer_report_month' in findings(period,doc('report','В окябре осуществлено 11 рассылок'))
