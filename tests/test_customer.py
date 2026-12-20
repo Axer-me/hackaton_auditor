@@ -40,6 +40,12 @@ def test_act_payable_is_not_contract_price_or_confirmed_expenses():
     assert 'customer_total' in findings(act,doc('invoice','Всего к оплате: 612 816,94'))
 
 
+def test_act_kopeks_with_hyphen_match_invoice_decimal():
+    act=doc('act','Сумма, подлежащая уплате Исполнителю: 123 428-57 рублей 57 копеек')
+    assert 'customer_total' not in findings(act,doc('invoice','Всего к оплате: 123 428,57'))
+    assert 'customer_total' in findings(act,doc('invoice','Всего к оплате: 123 000,00'))
+
+
 def test_minimum_payment_and_table_sum():
     t=RawTable(None,1,1,['Наименование','Фактические затраты','Стоимость по калькуляции','К оплате'],[(2,['Услуга','120000','100000','100000'])])
     assert 'customer_payable' not in findings(doc('financial',tables=[t]))
@@ -77,6 +83,19 @@ def test_undated_addendum_is_review_not_contract_violation():
     assert 'не применяются автоматически' in review[0]['explanation']
 
 
+def test_title_template_check_requires_uploaded_guidance():
+    from app.auditor.parse import classify
+    guidance=doc('guidance','Титульный лист к Содержательному отчету\nСОГЛАСОВАНО УТВЕРЖДЕНО\n'
+                            'Титульный лист к Финансовому отчету\nУТВЕРЖДЕНО')
+    bad_report=doc('report','СОДЕРЖАТЕЛЬНЫЙ ОТЧЕТ\nПериод март 2025')
+    good_report=doc('report','СОГЛАСОВАНО УТВЕРЖДАЮ\nСОДЕРЖАТЕЛЬНЫЙ ОТЧЕТ')
+    assert 'customer_form' not in findings(doc('contract','Договор'),bad_report)
+    assert 'customer_form' in findings(doc('contract','Договор'),guidance,bad_report)
+    assert 'customer_form' not in findings(doc('contract','Договор'),guidance,good_report)
+    raw=RawDoc(Path('Методические рекомендации.pdf'),'Методические рекомендации.pdf','.pdf')
+    assert classify(raw)=='guidance'
+
+
 def test_report_outline_uses_technical_assignment_numbers():
     from app.auditor.parse import RawPage
     contract=doc('contract')
@@ -90,6 +109,19 @@ def test_report_outline_uses_technical_assignment_numbers():
     good.raw.pages=[RawPage(2,'Содержание\n4.1. Подготовка 3\n4.2. Установка 4\n4.3. Работа 5','text')]
     assert 'customer_outline' in findings(contract,bad)
     assert 'customer_outline' not in findings(contract,good)
+
+
+def test_report_outline_flags_reversed_service_sections():
+    from app.auditor.parse import RawPage
+    contract=doc('contract')
+    contract.raw.pages=[RawPage(10,'Приложение № 1\nк Договору\nТЕХНИЧЕСКОЕ ЗАДАНИЕ\n'
+                                    '4. Состав услуг\n4.1. Подготовка к обслуживанию\n'
+                                    '4.2. Установка обновлений\n4.3. Проверка работоспособности','text')]
+    report=doc('report')
+    report.raw.pages=[RawPage(2,'Содержание\n4.2. Установка 3\n4.1. Подготовка 4\n4.3. Проверка 5','text')]
+    output=[]
+    check_customer([contract,report],output)
+    assert any(f['title']=='Разделы отчёта идут не в порядке ТЗ' for f in output)
 
 
 def test_event_photo_date_uses_signed_schedule_and_skips_screenshots():

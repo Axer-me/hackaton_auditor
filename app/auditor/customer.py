@@ -183,12 +183,14 @@ def check_dates(docs, findings, period):
 
 def payable(doc):
     values = []
+    hyphen_kopeks = r'(?<![\d.])(?:\d{1,3}(?:[ \xa0]\d{3})+|\d+)-\d{2}(?!\d)'
     for text, place in blocks(doc)[:2]:
         for line in text.splitlines():
-            pattern = r'(?:итого\s+к\s+оплате|всего\s+к\s+оплате|стоимость\s+оказанных\s+услуг|сумма,?\s*подлежащая\s+уплате\s+исполнителю)\s*[:\-]?\s*(' + AMOUNT + ')'
+            pattern = r'(?:итого\s+к\s+оплате|всего\s+к\s+оплате|стоимость\s+оказанных\s+услуг|сумма,?\s*подлежащая\s+уплате\s+исполнителю)\s*[:\-]?\s*(' + hyphen_kopeks + '|' + AMOUNT + ')'
             m = re.search(pattern, line, re.I)
             if m:
-                values.append((decimal(m[1]), source(place, line)))
+                amount = m[1].replace('-', '.') if re.search(r'-\d{2}$', m[1]) else m[1]
+                values.append((decimal(amount), source(place, line)))
     unique = {v for v, _ in values if v is not None}
     return values[0] if len(unique) == 1 else None
 
@@ -253,6 +255,37 @@ def check_contract_forms(docs, findings):
                  [source(place, header[0]), templates[header[1]]])
 
 
+def check_title_templates(docs, findings):
+    templates = {}
+    for guide in (d for d in docs if d.role == 'guidance'):
+        for text, place in blocks(guide):
+            for role, name in (('report', 'содержательному'), ('financial', 'финансовому')):
+                marker = re.search(r'титульный\s+лист\s+к\s+' + name + r'\s+отчету', text, re.I)
+                if not marker:
+                    continue
+                sample = text[marker.start():marker.start()+450]
+                required = ['утвержд'] if re.search(r'утвержд|утверждаю', sample, re.I) else []
+                if role == 'report' and re.search(r'согласовано', sample, re.I):
+                    required.append('согласовано')
+                if required:
+                    templates[role] = (required, source(place, sample[:240]))
+    for doc in docs:
+        if doc.role not in templates:
+            continue
+        first = blocks(doc)[:1]
+        if not first:
+            continue
+        text, place = first[0]
+        title = text[:1100].lower()
+        required, template_place = templates[doc.role]
+        missing = [key for key in required if key == 'утвержд' and not re.search(r'утвержд|утверждаю', title, re.I)]
+        missing += [key for key in required if key == 'согласовано' and not re.search(key, title, re.I)]
+        if missing:
+            emit(findings, 'customer_form', 'Титульный лист отличается от приложенного образца',
+                 'На первой странице не найдены блоки согласования или утверждения, показанные в загруженных методических рекомендациях. Сверьте действующую редакцию формы и ЭДО.',
+                 [source(place, text[:400]), template_place], 'info')
+
+
 def check_report_outline(docs, findings):
     """Use numbered service clauses of the signed technical assignment, not a global template."""
     clauses = {}
@@ -283,13 +316,23 @@ def check_report_outline(docs, findings):
         for text, place in blocks(report)[:3]:
             if not re.match(r'^\s*содержание\b', text, re.I):
                 continue
-            toc = [m[1] for line in text.splitlines()
+            toc = [(m[1], line) for line in text.splitlines()
                    if (m := re.match(r'^\s*(\d+(?:\.\d+)*)\.\s+\S', line))]
-            if len(toc) < 3 or set(toc) & set(clauses):
+            if len(toc) < 3:
                 break
-            emit(findings, 'customer_outline', 'Оглавление не повторяет номера пунктов ТЗ',
-                 'В оглавлении не найдены номера основных услуг из технического задания подписанного договора. Проверьте разделы и их последовательность.',
-                 [source(place, '\n'.join(text.splitlines()[:9])), *list(clauses.values())[:2]])
+            matched = [(code, line) for code, line in toc if code in clauses]
+            if not matched:
+                emit(findings, 'customer_outline', 'Оглавление не повторяет номера пунктов ТЗ',
+                     'В оглавлении не найдены номера основных услуг из технического задания подписанного договора. Проверьте разделы и их последовательность.',
+                     [source(place, '\n'.join(text.splitlines()[:9])), *list(clauses.values())[:2]])
+                break
+            positions = {code: index for index, code in enumerate(clauses)}
+            for (left, left_line), (right, right_line) in zip(matched, matched[1:]):
+                if positions[right] < positions[left]:
+                    emit(findings, 'customer_outline', 'Разделы отчёта идут не в порядке ТЗ',
+                         'Номера услуг в оглавлении переставлены относительно технического задания подписанного договора.',
+                         [source(place, left_line + '\n' + right_line), clauses[left], clauses[right]])
+                    break
             break
 
 
@@ -391,6 +434,7 @@ def check_customer(facts_list, findings):
     check_references(docs, findings)
     check_addenda(docs, findings)
     check_contract_forms(docs, findings)
+    check_title_templates(docs, findings)
     check_report_outline(docs, findings)
     check_event_photo_dates(docs, findings)
     check_upd(docs, findings)
