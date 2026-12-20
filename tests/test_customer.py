@@ -61,6 +61,22 @@ def test_executed_act_does_not_keep_contract_template_header():
     assert 'customer_form' not in findings(contract,good)
 
 
+def test_undated_addendum_is_review_not_contract_violation():
+    from app.auditor.parse import classify
+    raw=RawDoc(Path('Dopolnitelnoe_soglashenie__1.pdf'),
+               'Dopolnitelnoe_soglashenie__1.pdf','.pdf',
+               paragraphs=['Дополнительное соглашение № 1',
+                           'Цена Договора составляет 8 076 500 рублей',
+                           'Настоящее Соглашение вступает в силу со дня его подписания'])
+    raw.role=classify(raw)
+    assert raw.role=='addendum'
+    output=[]
+    check_customer([doc('contract','Договор № 5'),DocFacts(raw)],output)
+    review=[f for f in output if f['type']=='customer_addendum']
+    assert len(review)==1 and review[0]['severity']=='info'
+    assert 'не применяются автоматически' in review[0]['explanation']
+
+
 def test_report_outline_uses_technical_assignment_numbers():
     from app.auditor.parse import RawPage
     contract=doc('contract')

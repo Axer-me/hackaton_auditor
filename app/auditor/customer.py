@@ -76,6 +76,7 @@ def emit(findings, kind, title, explanation, locations, severity='warning'):
         'customer_outline': 'Структура отчёта',
         'customer_photo_date': 'Дата на фотографии',
         'customer_report_month': 'Месяц в отчёте',
+        'customer_addendum': 'Дополнительное соглашение',
     }.get(kind, kind)
 
 
@@ -205,6 +206,29 @@ def check_references(docs, findings):
         if a[1] != b[1] or (a[2] and b[2] and a[2] != b[2]):
             emit(findings, 'customer_reference', 'Реквизиты основного договора различаются',
                  'На первых страницах документов указаны разные номер или дата договора.', [a[3], b[3]])
+
+
+def check_addenda(docs, findings):
+    for doc in (d for d in docs if d.role == 'addendum'):
+        effective = next(((line, source(place, line)) for text, place in blocks(doc)
+                          for line in text.splitlines() if re.search(r'вступает\s+в\s+силу', line, re.I)), None)
+        amendment = next(((line, source(place, line)) for text, place in blocks(doc)
+                          for line in text.splitlines() if re.search(r'цена\s+договора\s+составляет|калькуляц', line, re.I)), None)
+        if not effective or not amendment:
+            continue
+        explicit = re.search(r'(?:с|от)\s+(' + DATE + r')', effective[0], re.I)
+        signed = bool(re.search(r'со\s+дня\s+его\s+подписания|с\s+даты\s+подписания', effective[0], re.I))
+        if signed and not explicit:
+            title = 'Дата действия допсоглашения требует сверки'
+            explanation = ('Допсоглашение меняет условия договора и действует со дня подписания, '
+                           'но дата подписи из его текста не извлечена. Изменённые цена и калькуляция '
+                           'не применяются автоматически до установления даты.')
+        else:
+            title = 'Изменения договора требуют ручной сверки'
+            explanation = ('Загруженное допсоглашение меняет условия договора. Проверьте дату действия '
+                           'и применимые строки перед выводом о расхождении.')
+        emit(findings, 'customer_addendum', title, explanation,
+             [effective[1], amendment[1]], 'info')
 
 
 def check_contract_forms(docs, findings):
@@ -365,6 +389,7 @@ def check_customer(facts_list, findings):
     check_report_months(docs, findings, period)
     check_dates(docs, findings, period)
     check_references(docs, findings)
+    check_addenda(docs, findings)
     check_contract_forms(docs, findings)
     check_report_outline(docs, findings)
     check_event_photo_dates(docs, findings)

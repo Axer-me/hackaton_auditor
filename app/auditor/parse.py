@@ -22,6 +22,7 @@ ROLE_LABELS = {
     "specification": "Постановка задач",
     "report": "Отчёт",
     "contract": "Договор",
+    "addendum": "Дополнительное соглашение",
     "act": "Акт",
     "invoice": "Счёт",
     "financial": "Финансовый отчёт",
@@ -98,6 +99,10 @@ def classify(doc: RawDoc) -> str:
     filename_hit = False
     fname = norm(doc.name)
     lower_name = doc.name.lower()
+    if any(key in fname or key in lower_name for key in ('дополнительное соглашение', 'доп соглашение', 'dopolnitelnoe_soglashenie')):
+        return 'addendum'
+    if norm(doc.text[:500]).startswith('дополнительное соглашение'):
+        return 'addendum'
     rules = (
         ("application", ("zayav", "заявк")),
         ("calculation", ("kalkul", "калькул", "смет")),

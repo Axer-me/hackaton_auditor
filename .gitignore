@@ -2,6 +2,7 @@
 models/
 customer_docs/
 drive-download-*.zip
+Dopolnitelnoe_soglashenie*.pdf
 __pycache__/
 .pytest_cache/
 *.pyc
