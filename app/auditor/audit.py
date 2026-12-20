@@ -92,13 +92,21 @@ def build_report(
     _check_package(facts_list, findings)
     _check_arithmetic(facts_list, findings)
     _check_anomalies(facts_list, findings)
-    _check_totals(facts_list, findings)
+    total_facts = facts_list
+    if any(f.raw.role == "contract" for f in facts_list):
+        total_facts = [f for f in facts_list if f.raw.role in SOURCE_ROLES]
+    _check_totals(total_facts, findings)
     _check_clusters(clusters, findings, semantic)
-    _check_identifiers(facts_list, findings)
-    _check_periods(facts_list, findings)
+    reference_facts = facts_list
+    if any(f.raw.role == "contract" for f in facts_list):
+        reference_facts = [f for f in facts_list if f.raw.role in SOURCE_ROLES]
+    _check_identifiers(reference_facts, findings)
+    _check_periods(reference_facts, findings)
     _check_requirements(facts_list, findings, semantic, gray)
     expenses = _check_expenses(facts_list, findings, semantic, gray)
     _check_images(facts_list, findings)
+    from app.auditor.customer import check_customer
+    financial_checks = check_customer(facts_list, findings) or []
     findings.sort(key=lambda item: ({"critical": 0, "warning": 1, "info": 2}[item["severity"]], item["type"], item["title"]))
     for index, finding in enumerate(findings, start=1):
         finding["id"] = f"f-{index:02d}"
@@ -115,6 +123,8 @@ def build_report(
     }
     return {
         "title": "Загруженный комплект",
+        "coverage": _coverage(facts_list),
+        "financial_checks": financial_checks,
         "summary": summary,
         "findings": findings,
         "tasks": tasks,
@@ -122,7 +132,7 @@ def build_report(
         "documents": _documents_brief(facts_list),
         "engine": {
             "name": "rule-auditor",
-            "version": "1.0",
+            "version": "1.1",
             "llm": gray.enabled,
             "offline": True,
             "checks": [
@@ -260,6 +270,15 @@ def _check_read_errors(facts_list: list[DocFacts], findings: list[dict]) -> None
     for facts in facts_list:
         if not facts.raw.error:
             continue
+        failed_pages = [page for page in facts.raw.pages if page.error]
+        locations = [
+            {"document": facts.raw.name, "role": facts.raw.role, "role_label": "Документ",
+             "page": page.number, "label": f"страница {page.number}", "excerpt": page.error}
+            for page in failed_pages[:10]
+        ]
+        if not locations:
+            locations = [{"document": facts.raw.name, "role": facts.raw.role,
+                          "role_label": "Документ", "label": "файл", "excerpt": facts.raw.error}]
         _add(
             findings,
             type_="read_error",
@@ -268,7 +287,7 @@ def _check_read_errors(facts_list: list[DocFacts], findings: list[dict]) -> None
             title=f"Файл {facts.raw.name} прочитан не полностью",
             explanation=facts.raw.error,
             recommendation="Откройте файл вручную или сохраните его в docx, xlsx или pdf с текстовым слоем.",
-            locations=[{"document": facts.raw.name, "role": facts.raw.role, "role_label": "Документ", "label": "файл", "excerpt": facts.raw.error}],
+            locations=locations,
         )
 
 
@@ -1068,11 +1087,19 @@ def _same_group(left: str, right: str) -> bool:
 def _find_evidence(proof: str | None, evidences: list[EvidenceDoc]) -> EvidenceDoc | None:
     if not proof:
         return None
-    token = proof.lower().strip()
-    for evidence in evidences:
-        if evidence.document.lower() == token or token in evidence.document.lower():
-            return evidence
-    return None
+    from pathlib import PurePath
+    import unicodedata
+    def normalized(value):
+        return unicodedata.normalize("NFC", value.replace("\\", "/").rsplit("/", 1)[-1]).casefold().strip()
+    token = normalized(proof)
+    exact = [e for e in evidences if normalized(e.document) == token]
+    if len(exact) == 1:
+        return exact[0]
+    if exact:
+        return None
+    stems = [e for e in evidences if PurePath(normalized(e.document)).stem == token]
+    return stems[0] if len(stems) == 1 else None
+
 
 
 def _field(cluster: Cluster, attr: str, numeric: bool = False) -> dict:
@@ -1159,3 +1186,21 @@ def _add(
     if field:
         finding["field"] = field
     findings.append(finding)
+
+
+def _coverage(facts_list):
+    pages = [page for facts in facts_list for page in getattr(facts.raw, "pages", [])]
+    unread = sum(bool(page.error) or not page.text.strip() for page in pages)
+    limitations = []
+    if unread:
+        limitations.append(f"Не удалось полностью прочитать {unread} страниц. На них могут оставаться необнаруженные ошибки.")
+    if any(f.raw.error for f in facts_list):
+        limitations.append("Часть файлов прочитана с ограничениями. Подробности приведены в замечаниях о чтении.")
+    if any(f.raw.role in {"contract", "financial", "act", "invoice"} for f in facts_list):
+        limitations.extend([
+            "Содержание фотографий и полнота визуального подтверждения услуг требуют проверки специалистом.",
+            "Автоматическая проверка использует распознанные реквизиты и таблицы. Неоднозначные связи первичных документов и все условия приложений к договору требуют ручной сверки.",
+            "Официальный курс валют проверяется по приложенным материалам. Внешний источник курсов при проверке не запрашивается.",
+        ])
+    return {"pages_total": len(pages), "pages_read": len(pages)-unread,
+            "pages_unread": unread, "limitations": limitations}

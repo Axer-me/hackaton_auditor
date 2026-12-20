@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+import time
 from pathlib import Path
 
 from app.auditor.audit import build_report
@@ -11,8 +13,9 @@ from app.auditor.semantic import SemanticIndex
 
 def run_audit(paths: list[Path], semantic: SemanticIndex | None = None, gray: GrayZone | None = None) -> dict:
     facts = []
+    deadline = time.monotonic() + float(os.environ.get("AUDITOR_PARSE_BUDGET_SECONDS", "1500"))
     for path in paths:
-        document = parse_file(path)
+        document = parse_file(path, deadline=deadline)
         document.role = classify(document)
         facts.append(extract_facts(document))
     if semantic is None:

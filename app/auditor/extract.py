@@ -179,7 +179,7 @@ def _plausible_work_name(name: str) -> bool:
 
 
 def _extract_list_works(doc: RawDoc, facts: DocFacts) -> None:
-    if doc.role in {"expenses", "evidence"}:
+    if doc.role in {"expenses", "evidence", "contract", "financial", "act", "invoice"}:
         return
     if any(table_kind(table.headers) == "works" for table in doc.tables):
         return
@@ -239,11 +239,23 @@ def extract_stated_amount(text: str) -> float | None:
 
 
 def locate(doc: RawDoc, label: str, excerpt: str) -> dict:
+    page_no = None
+    if label.startswith("фрагмент "):
+        try:
+            index = int(label.split()[-1]) - 1
+            page_no = getattr(doc, "paragraph_pages", [])[index]
+        except (ValueError, IndexError):
+            pass
+    if page_no is None and excerpt:
+        matches = [p.number for p in getattr(doc, "pages", []) if excerpt in p.text]
+        if len(matches) == 1:
+            page_no = matches[0]
     return {
+        "page": page_no,
         "document": doc.name,
         "role": doc.role,
         "role_label": ROLE_LABELS.get(doc.role, "Документ"),
-        "label": label,
+        "label": f"страница {page_no}, {label}" if page_no else label,
         "excerpt": clip(excerpt),
     }
 
@@ -262,6 +274,9 @@ def _extract_tables(doc: RawDoc, facts: DocFacts) -> None:
             label = f"{sheet}строка {excel_row}"
             excerpt = " · ".join(cell for cell in padded if cell)
             place = locate(doc, label, excerpt)
+            if getattr(table, "page", None):
+                place["page"] = table.page
+                place["label"] = f"страница {table.page}, {label}"
             if any(is_total_name(cell) for cell in padded):
                 amount = parse_number(mapped.get("cost"))
                 if amount is None:
@@ -269,6 +284,8 @@ def _extract_tables(doc: RawDoc, facts: DocFacts) -> None:
                     amount = max(amounts) if amounts else None
                 if amount is not None and amount >= 1000:
                     _add_figure(facts, amount, place)
+                continue
+            if doc.role in {"contract", "financial", "act", "invoice"}:
                 continue
             if kind == "works":
                 _add_work(doc, facts, mapped, place)

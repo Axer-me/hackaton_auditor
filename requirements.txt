@@ -9,3 +9,4 @@ pillow==11.0.0
 pytesseract==0.3.13
 fastembed==0.7.4
 pdfplumber==0.11.9
+pypdfium2==5.15.2

@@ -103,7 +103,21 @@ def _run_with_timeout(func, timeout: float):
     return box.get("value")
 
 
+_INFERENCE_LOCK = threading.Lock()
+
+
 def llama_judge(left: str, right: str):
+    # A timeout cannot stop native inference. Never enter the same model again
+    # while that call is still running, including from another audit request.
+    if not _INFERENCE_LOCK.acquire(blocking=False):
+        return None
+    try:
+        return _llama_judge_locked(left, right)
+    finally:
+        _INFERENCE_LOCK.release()
+
+
+def _llama_judge_locked(left: str, right: str):
     model = _llama()
     if model is None:
         return None

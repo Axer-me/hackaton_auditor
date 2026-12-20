@@ -4,12 +4,14 @@ import csv
 import os
 import re
 import tempfile
+import time
+from contextlib import ExitStack
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from pypdf import PdfReader
 
-from app.auditor.images import dhash, read_image_text
+from app.auditor.images import OCRResult, OCR_PAGE_TIMEOUT, dhash, read_image_ocr
 from app.auditor.textutil import cell_to_text, norm
 
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff"}
@@ -36,6 +38,17 @@ class RawTable:
     header_row: int
     headers: list[str]
     rows: list[tuple[int, list[str]]]
+    page: int | None = None
+    raw_rows: list[list[str]] = field(default_factory=list)
+    row_spans: list[tuple[int, int, int]] = field(default_factory=list)
+
+
+@dataclass
+class RawPage:
+    number: int
+    text: str
+    method: str
+    error: str | None = None
 
 
 @dataclass
@@ -48,13 +61,15 @@ class RawDoc:
     role: str = "unknown"
     error: str | None = None
     image_hash: int | None = None
+    pages: list[RawPage] = field(default_factory=list)
+    paragraph_pages: list[int | None] = field(default_factory=list)
 
     @property
     def text(self) -> str:
         return "\n".join(self.paragraphs)
 
 
-def parse_file(path: Path) -> RawDoc:
+def parse_file(path: Path, *, deadline: float | None = None) -> RawDoc:
     doc = RawDoc(path=path, name=path.name, suffix=path.suffix.lower())
     try:
         if doc.suffix == ".docx":
@@ -62,13 +77,13 @@ def parse_file(path: Path) -> RawDoc:
         elif doc.suffix == ".xlsx":
             _parse_xlsx(doc)
         elif doc.suffix == ".pdf":
-            _parse_pdf(doc)
+            _parse_pdf(doc, deadline=deadline)
         elif doc.suffix == ".csv":
             _parse_csv(doc)
         elif doc.suffix in {".txt", ".md"}:
             doc.paragraphs = _read_text(path).splitlines()
         elif doc.suffix in IMAGE_SUFFIXES:
-            _parse_image(doc)
+            _parse_image(doc, deadline=deadline)
         else:
             doc.error = "Формат не поддерживается. Ожидаются docx, xlsx, pdf, csv, txt и изображения."
     except Exception as exc:  # noqa: BLE001 — один битый файл не должен останавливать комплект
@@ -234,7 +249,7 @@ def _parse_docx(doc: RawDoc) -> None:
             continue
         header_row, headers, data = _split_header(rows)
         doc.tables.append(
-            RawTable(sheet=None, index=index, header_row=header_row, headers=headers, rows=data)
+            RawTable(sheet=None, index=index, header_row=header_row, headers=headers, rows=data, raw_rows=rows)
         )
 
 
@@ -259,55 +274,148 @@ def _parse_xlsx(doc: RawDoc) -> None:
                 header_row=header_row,
                 headers=headers,
                 rows=data,
+                raw_rows=rows,
             )
         )
 
 
-def _parse_pdf(doc: RawDoc) -> None:
-    reader = PdfReader(str(doc.path))
-    chunks = []
-    for page in reader.pages:
-        chunks.append(page.extract_text() or "")
-    text = "\n".join(chunks)
-    doc.paragraphs = [line.strip() for line in text.splitlines() if line.strip()]
-    if sum(len(line) for line in doc.paragraphs) < 40:
-        recognized = _ocr_pdf(doc.path)
-        if recognized.strip():
-            doc.paragraphs = [line.strip() for line in recognized.splitlines() if line.strip()]
-        else:
-            doc.error = (
-                "В файле нет текстового слоя, страницы выглядят как скан. "
-                "Чтобы прочитать их, нужен Tesseract с языком rus."
-            )
-    _parse_pdf_tables(doc)
+# OCR budget per document, leaving headroom within a 30 minute package check.
+OCR_DOCUMENT_TIMEOUT = 300.0
+
+
+def _dark_overlay(page) -> bool:
+    """Conservative: any dark filled rectangle disables underlying text access."""
+    for rect in page.rects:
+        if not rect.get("fill"):
+            continue
+        color = rect.get("non_stroking_color")
+        if color is None:
+            return True
+        values = (color,) if isinstance(color, (float, int)) else color
+        if len(values) == 4:  # CMYK
+            if values[3] >= .7:
+                return True
+        elif values and max(values) <= .3:
+            return True
+    return False
+
+
+def _visible_page(page):
+    """Remove characters intersecting filled dark overlays before text/table extraction."""
+    masks = []
+    for rect in page.rects:
+        if not rect.get("fill"):
+            continue
+        color = rect.get("non_stroking_color")
+        values = (color,) if isinstance(color, (float, int)) else color
+        if values is None or (len(values) == 4 and values[3] >= .7) or (len(values) != 4 and values and max(values) <= .3):
+            masks.append(rect)
+    def visible(obj):
+        if obj.get("object_type") != "char":
+            return True
+        return not any(obj["x0"] < r["x1"] and obj["x1"] > r["x0"] and obj["top"] < r["bottom"] and obj["bottom"] > r["top"] for r in masks)
+    return page.filter(visible) if masks else page
+
+
+def _append_page(doc: RawDoc, page: RawPage) -> None:
+    doc.pages.append(page)
+    lines = [line.strip() for line in page.text.splitlines() if line.strip()]
+    doc.paragraphs.extend(lines)
+    doc.paragraph_pages.extend([page.number] * len(lines))
+
+
+def _parse_pdf(doc: RawDoc, *, deadline: float | None = None) -> None:
+    deadline = min(deadline if deadline is not None else float("inf"), time.monotonic() + OCR_DOCUMENT_TIMEOUT)
+    unsafe_pages = set()
+    with ExitStack() as stack:
+        stream = stack.enter_context(doc.path.open("rb"))
+        reader = PdfReader(stream)
+        try:
+            import pdfplumber
+            inspection = stack.enter_context(pdfplumber.open(doc.path))
+        except Exception:
+            inspection = None
+        for number, page in enumerate(reader.pages, 1):
+            if time.monotonic() >= deadline:
+                unsafe_pages.add(number)
+                _append_page(doc, RawPage(number, "", "none", "Исчерпан общий лимит времени обработки"))
+                continue
+            text = ""
+            extraction_error = None
+            try:
+                # If inspection fails, fail closed: rasterize, never expose hidden text.
+                raster_only = inspection is None
+                # Unapplied redaction annotations may still show the original pixels.
+                if any(a.get_object().get("/Subtype") == "/Redact" for a in page.get("/Annots", [])):
+                    unsafe_pages.add(number)
+                    _append_page(doc, RawPage(number, "", "none", "Неприменённая PDF-редакция: страница пропущена"))
+                    continue
+            except Exception:
+                raster_only = True
+            if raster_only:
+                unsafe_pages.add(number)
+            else:
+                try:
+                    text = _visible_page(inspection.pages[number - 1]).extract_text() or ""
+                except Exception:
+                    extraction_error = "Ошибка текстового слоя"
+            image_scan = False
+            if inspection is not None:
+                inspected = inspection.pages[number - 1]
+                area = inspected.width * inspected.height
+                image_scan = len(text.strip()) < 1500 and any(
+                    max(0, im.get("x1", 0)-im.get("x0", 0)) * max(0, im.get("bottom", 0)-im.get("top", 0)) > area * .4
+                    for im in inspected.images
+                )
+            if raster_only or image_scan or len(text.strip()) < 40:
+                result = _ocr_pdf_page(doc.path, number, deadline)
+                if result.text:
+                    _append_page(doc, RawPage(number, result.text, result.method, result.error))
+                elif text.strip():
+                    _append_page(doc, RawPage(number, text, "text", result.error))
+                else:
+                    _append_page(doc, RawPage(number, "", result.method, result.error or extraction_error or "OCR: текст не обнаружен"))
+            else:
+                _append_page(doc, RawPage(number, text, "text"))
+    failed = [page.number for page in doc.pages if page.error]
+    if failed:
+        doc.error = "Не удалось полностью прочитать страницы: " + ", ".join(map(str, failed)) + ". Текстовый слой или OCR недоступен/неполон."
+    _parse_pdf_tables(doc, unsafe_pages, deadline=deadline)
+
+
+def _ocr_pdf_page(path: Path, number: int, deadline: float) -> OCRResult:
+    if time.monotonic() >= deadline:
+        return OCRResult(error="OCR: исчерпан лимит времени документа")
+    try:
+        import pypdfium2 as pdfium
+        with ExitStack() as stack:
+            pdf = pdfium.PdfDocument(str(path))
+            stack.callback(pdf.close)
+            page = pdf[number - 1]
+            stack.callback(page.close)
+            width, height = page.get_size()
+            # Bound raster memory and stay below Windows OCR's image size limit.
+            scale = min(2.0, 2500 / max(width, height))
+            bitmap = page.render(scale=scale)
+            stack.callback(bitmap.close)
+            image = bitmap.to_pil()
+            stack.callback(image.close)
+            with tempfile.TemporaryDirectory(prefix="auditor-ocr-") as temp_dir:
+                image_path = Path(temp_dir) / "page.png"
+                image.save(image_path)
+                return read_image_ocr(image_path, timeout=min(OCR_PAGE_TIMEOUT, max(0, deadline - time.monotonic())))
+    except Exception:
+        return OCRResult(error="OCR: не удалось отрисовать страницу (нужен pypdfium2)")
 
 
 def _ocr_pdf(path: Path) -> str:
-    try:
-        import pypdfium2 as pdfium
-    except ImportError:
-        return ""
-    try:
-        pdf = pdfium.PdfDocument(str(path))
-    except Exception:
-        return ""
-    from app.auditor.images import read_image_text
-
-    chunks = []
-    for index in range(len(pdf)):
-        image = pdf[index].render(scale=2).to_pil()
-        handle, temp_name = tempfile.mkstemp(suffix=".png")
-        os.close(handle)
-        temp_path = Path(temp_name)
-        try:
-            image.save(temp_path)
-            chunks.append(read_image_text(temp_path))
-        finally:
-            temp_path.unlink(missing_ok=True)
-    return "\n".join(chunk for chunk in chunks if chunk)
+    """Compatibility wrapper; preserves page order and all safety checks."""
+    doc = RawDoc(path, path.name, ".pdf")
+    _parse_pdf(doc)
+    return doc.text
 
 
-def _parse_pdf_tables(doc: RawDoc) -> None:
+def _parse_pdf_tables(doc: RawDoc, unsafe_pages: set[int] | None = None, *, deadline: float | None = None) -> None:
     try:
         import pdfplumber
     except ImportError:
@@ -318,21 +426,42 @@ def _parse_pdf_tables(doc: RawDoc) -> None:
         return
     with pdf:
         index = len(doc.tables)
-        for page in pdf.pages:
-            for table in page.extract_tables() or []:
+        for number, page in enumerate(pdf.pages, 1):
+            if deadline is not None and time.monotonic() >= deadline:
+                break
+            if number in (unsafe_pages or set()):
+                continue
+            try:
+                extracted = _visible_page(page).find_tables() or []
+            except Exception:
+                continue
+            for table_object in extracted:
                 rows = []
-                for row in table:
+                spans = []
+                physical_rows = table_object.rows
+                for start, physical in enumerate(physical_rows):
+                    for col, box in enumerate(physical.cells):
+                        if box is None:
+                            continue
+                        end = start
+                        for later in range(start + 1, len(physical_rows)):
+                            if physical_rows[later].bbox[1] < box[3] - .5:
+                                end = later
+                            else:
+                                break
+                        if end > start:
+                            spans.append((start + 1, end + 1, col))
+                for row in table_object.extract():
                     if not row:
                         continue
                     values = [re.sub(r"\s+", " ", (cell or "")).strip() for cell in row]
-                    if any(values):
-                        rows.append(values)
+                    rows.append(values)
                 if len(rows) < 2:
                     continue
                 index += 1
                 header_row, headers, data = _split_header(rows)
                 doc.tables.append(
-                    RawTable(sheet=None, index=index, header_row=header_row, headers=headers, rows=data)
+                    RawTable(sheet=None, index=index, header_row=header_row, headers=headers, rows=data, page=number, raw_rows=rows, row_spans=spans)
                 )
 
 
@@ -352,13 +481,13 @@ def _parse_csv(doc: RawDoc) -> None:
     if not rows:
         return
     header_row, headers, data = _split_header(rows)
-    doc.tables.append(RawTable(sheet=None, index=1, header_row=header_row, headers=headers, rows=data))
+    doc.tables.append(RawTable(sheet=None, index=1, header_row=header_row, headers=headers, rows=data, raw_rows=rows))
 
 
-def _parse_image(doc: RawDoc) -> None:
+def _parse_image(doc: RawDoc, *, deadline: float | None = None) -> None:
     doc.image_hash = dhash(doc.path)
-    text = read_image_text(doc.path)
-    doc.paragraphs = [line.strip() for line in text.splitlines() if line.strip()]
+    result = read_image_ocr(doc.path, timeout=OCR_PAGE_TIMEOUT if deadline is None else min(OCR_PAGE_TIMEOUT, max(0, deadline - time.monotonic())))
+    _append_page(doc, RawPage(1, result.text, result.method, result.error))
 
 
 def _read_text(path: Path) -> str:

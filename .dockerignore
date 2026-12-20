@@ -5,3 +5,12 @@
 tests
 scripts
 requirements-dev.txt
+
+# Customer material and local model caches must not enter the build context.
+**/customer_docs
+**/*.[zZ][iI][pP]
+**/*.[dD][oO][cC][xX]
+!samples/demo/**/*.[dD][oO][cC][xX]
+!samples/demo/*.[dD][oO][cC][xX]
+**/models
+**/.cache

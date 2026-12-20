@@ -54,7 +54,7 @@ class SemanticIndex:
                 "ignore",
                 message="The model intfloat/multilingual-e5-large now uses mean pooling",
             )
-            self._model = TextEmbedding(MODEL_NAME, cache_dir=str(model_dir()))
+            self._model = TextEmbedding(MODEL_NAME, cache_dir=str(model_dir()), local_files_only=True)
             self.enabled = True
         except Exception:
             self.enabled = False

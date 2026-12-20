@@ -6,6 +6,7 @@ const state = {
   query: "",
   activeId: null,
   chosen: [],
+  pdfUrls: new Map(),
 };
 
 const ROLE_SHORT = {
@@ -40,6 +41,20 @@ const drop = $("drop");
 }));
 drop.addEventListener("drop", (event) => setFiles([...event.dataTransfer.files]));
 
+async function loadUploadLimits() {
+  try {
+    const response = await fetch("/api/upload/limits");
+    if (!response.ok) throw new Error("limits");
+    const limits = await response.json();
+    const mib = (bytes) => new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 }).format(bytes / 1048576);
+    $("upload-limits").textContent = `До ${limits.max_files} файлов; до ${mib(limits.max_file_bytes)} МиБ на файл и ${mib(limits.max_total_bytes)} МиБ на комплект. Имена должны быть уникальными без учёта регистра.`;
+  } catch (_error) {
+    $("upload-limits").textContent = "Лимиты загрузки недоступны. Сервер проверит размер комплекта. Имена файлов должны быть уникальными.";
+  }
+}
+
+loadUploadLimits();
+
 function setFiles(files) {
   state.chosen = files;
   $("file-list").innerHTML = files.map((file) => `<li>${esc(file.name)}</li>`).join("");
@@ -53,16 +68,22 @@ async function loadDemo() {
 async function upload(files) {
   const body = new FormData();
   files.forEach((file) => body.append("files", file));
-  await run("/api/audit", { method: "POST", body }, false);
+  await run("/api/audit", { method: "POST", body }, false, files);
 }
 
-async function run(url, options, demo) {
+async function run(url, options, demo, uploadedFiles = []) {
   setBusy(true);
   hideBanner();
   try {
     const response = await fetch(url, options);
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.detail || "Не удалось проверить комплект");
+    // Retain links for the displayed report until a successful replacement.
+    for (const url of state.pdfUrls.values()) URL.revokeObjectURL(url);
+    state.pdfUrls.clear();
+    for (const file of uploadedFiles) {
+      if (/\.pdf$/i.test(file.name)) state.pdfUrls.set(file.name, URL.createObjectURL(file));
+    }
     state.report = payload;
     state.demo = demo;
     state.filter = "all";
@@ -96,6 +117,7 @@ function render() {
   $("heading").textContent = report.title;
   $("lede").textContent = "Ниже места, где документы расходятся. У каждого замечания есть фрагмент, по которому его можно проверить.";
   $("print-button").hidden = false;
+  renderCoverage();
   renderStats();
   renderToolbar();
   renderFindings();
@@ -104,6 +126,38 @@ function render() {
   renderDocuments();
   renderRecall();
 }
+
+function renderCoverage() {
+  const coverage = state.report.coverage;
+  const host = $("coverage");
+  if (!coverage) {
+    host.innerHTML = `<section class="panel"><h2>Охват проверки</h2><p>Данные об охвате недоступны. Отсутствие замечаний не подтверждает полноту или правильность комплекта.</p></section>`;
+    return;
+  }
+  const count = (value) => Number.isInteger(value) && value >= 0 ? value : "неизвестно";
+  const limitations = Array.isArray(coverage.limitations) ? coverage.limitations : [];
+  host.innerHTML = `<section class="panel"><h2>Охват проверки</h2><p>Страниц всего: ${esc(count(coverage.pages_total))}. Прочитано: ${esc(count(coverage.pages_read))}. Не прочитано: ${esc(count(coverage.pages_unread))}.</p>${limitations.length ? `<ul>${limitations.map((item) => `<li>${esc(item)}</li>`).join("")}</ul>` : ""}<p class="hint">Отсутствие замечаний не подтверждает правильность комплекта. Непрочитанные страницы и ограничения требуют ручной проверки. Ссылки на загруженные PDF открывают локальную копию в браузере и действуют до обновления страницы или замены отчёта.</p></section>`;
+  host.insertAdjacentHTML("beforeend", renderFinancialLinks());
+}
+
+function renderFinancialLinks() {
+  const checks = state.report.financial_checks || [];
+  if (!checks.length) return "";
+  return `<section class="panel"><h2>Подтверждения финансовых строк</h2><p class="hint">Связь по реквизитам помогает открыть нужное приложение. Правильность суммы и полнота подтверждений проверяются отдельно.</p>${checks.map((check) => `<details><summary>${esc(check.document)} — строк ${esc(check.rows)}, первичных документов ${esc(check.primary_documents)}</summary><div class="table-scroll"><table><thead><tr><th>Строка</th><th>Услуга</th><th>Связано</th><th>Страницы подтверждений</th></tr></thead><tbody>${check.links.map((row) => `<tr><td>${esc(row.row)}</td><td>${esc(row.name)}</td><td>${esc(row.matched)} из ${esc(row.references)}</td><td>${row.primary_pages.map((page) => documentLink(check.document, page)).join("<br>") || "Требуется ручная сверка"}</td></tr>`).join("")}</tbody></table></div></details>`).join("")}</section>`;
+}
+
+function documentLink(name, page) {
+  const pageNumber = Number(page);
+  const pageSuffix = Number.isInteger(pageNumber) && pageNumber > 0 ? `#page=${pageNumber}` : "";
+  const label = `${esc(name)}${pageSuffix ? ` · стр. ${pageNumber}` : ""}`;
+  if (state.demo) return `<a href="/api/demo/file/${encodeURIComponent(name)}${pageSuffix}" target="_blank" rel="noopener">${label}</a>`;
+  const url = state.pdfUrls.get(name);
+  return url ? `<a href="${esc(url)}${pageSuffix}" target="_blank" rel="noopener">${label}</a>` : label;
+}
+
+window.addEventListener("beforeunload", () => {
+  for (const url of state.pdfUrls.values()) URL.revokeObjectURL(url);
+});
 
 function renderStats() {
   const summary = state.report.summary;
@@ -154,7 +208,7 @@ function renderFindings() {
   const findings = visibleFindings();
   const host = $("findings");
   if (!state.report.findings.length) {
-    host.innerHTML = `<div class="empty"><strong>Явных расхождений не найдено</strong><p>Это не заключение о правильности комплекта. Имеет смысл выборочно открыть итог, часы и состав работ.</p></div>`;
+    host.innerHTML = `<div class="empty"><strong>В прочитанной части замечаний не найдено</strong><p>Это не заключение о правильности комплекта. Проверьте охват и ограничения выше; откройте непрочитанные страницы, итог, часы и состав работ вручную.</p></div>`;
     return;
   }
   if (!findings.length) {
@@ -216,7 +270,7 @@ function judgmentLine(finding) {
 }
 
 function quote(location) {
-  const file = state.demo ? ` · <a href="/api/demo/file/${encodeURIComponent(location.document)}">${esc(location.document)}</a>` : ` · ${esc(location.document)}`;
+  const file = ` · ${documentLink(location.document, location.page)}`;
   return `<div class="quote"><div class="src">${esc(location.role_label || "Документ")}${file}</div><p>${esc(location.label)}. ${esc(location.excerpt || "")}</p></div>`;
 }
 
@@ -283,7 +337,7 @@ function renderDocuments() {
 }
 
 function documentCard(doc) {
-  const link = state.demo ? `<a href="/api/demo/file/${encodeURIComponent(doc.name)}">${esc(doc.name)}</a>` : esc(doc.name);
+  const link = documentLink(doc.name, 1);
   const ids = [...(doc.application_numbers || []), ...(doc.contract_numbers || [])].join(", ");
   const preview = (doc.paragraphs || []).slice(0, 4).join("\n");
   const table = (doc.tables || [])[0];

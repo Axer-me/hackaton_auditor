@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import os
+import json
+import time
 import sys
 import traceback
 from pathlib import Path
@@ -35,16 +37,21 @@ def packages() -> list[tuple[str, list[Path]]]:
 
 def main() -> None:
     only = sys.argv[1] if len(sys.argv) > 1 else None
+    results = []
     for name, files in packages():
         if only and only not in name:
             continue
         print(f"\n==== {name} ({len(files)} files) ====", flush=True)
+        started = time.monotonic()
         try:
             report = run_audit(files)
         except Exception:
             traceback.print_exc()
             continue
         summary = report["summary"]
+        results.append({"package": name, "seconds": round(time.monotonic()-started, 2),
+                        "summary": summary, "coverage": report.get("coverage", {}),
+                        "finding_types": [f["type"] for f in report["findings"]]})
         print(
             f"docs={summary['documents']} tasks={summary['tasks']} "
             f"findings={summary['findings']} crit={summary['critical']} "
@@ -60,6 +67,10 @@ def main() -> None:
             )
         for finding in report["findings"]:
             print(f"  {finding['severity'][0].upper()} {finding['type']:24} {finding['title'][:160]}", flush=True)
+
+    destination = os.environ.get("AUDITOR_VALIDATION_JSON")
+    if destination:
+        Path(destination).write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 if __name__ == "__main__":
