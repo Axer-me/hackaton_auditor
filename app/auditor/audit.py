@@ -3,6 +3,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+from app.auditor.contract_requirements import contract_reviews
 from app.auditor.extract import ApprovedExpense, DocFacts, EvidenceDoc, ExpenseLine, WorkItem, locate
 from app.auditor.gray_zone import GrayZone
 from app.auditor.images import IMAGE_DUP_THRESHOLD, hamming
@@ -107,6 +108,9 @@ def build_report(
     _check_images(facts_list, findings)
     from app.auditor.customer import check_customer
     financial_checks = check_customer(facts_list, findings) or []
+    check_outline = not any(f["type"] == "customer_outline" for f in findings)
+    for issue in contract_reviews(facts_list, check_outline=check_outline):
+        _add(findings, type_="requirement_gap", severity="warning", confidence=0.7, **issue)
     findings.sort(key=lambda item: ({"critical": 0, "warning": 1, "info": 2}[item["severity"]], item["type"], item["title"]))
     for index, finding in enumerate(findings, start=1):
         finding["id"] = f"f-{index:02d}"
