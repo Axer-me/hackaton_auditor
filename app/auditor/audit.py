@@ -3,10 +3,11 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from app.auditor.extract import ApprovedExpense, DocFacts, EvidenceDoc, ExpenseLine, WorkItem
+from app.auditor.extract import ApprovedExpense, DocFacts, EvidenceDoc, ExpenseLine, WorkItem, locate
 from app.auditor.gray_zone import GrayZone
 from app.auditor.images import IMAGE_DUP_THRESHOLD, hamming
 from app.auditor.parse import ROLE_LABELS
+from app.auditor.requirement_verifier import Evidence, REASONS, verify
 from app.auditor.semantic import (
     LEXICAL_EXPENSE_LOW,
     LEXICAL_LINK_LOW,
@@ -18,7 +19,6 @@ from app.auditor.semantic import (
 from app.auditor.textutil import (
     NAME_DIVERGENCE,
     NAME_LINK,
-    REQUIREMENT_COVERED,
     clip,
     coverage_score,
     display_date,
@@ -756,33 +756,22 @@ def _check_requirements(facts_list: list[DocFacts], findings: list[dict], semant
     requirements = [req for facts in facts_list for req in facts.requirements]
     if not requirements:
         return
-    corpus: list[tuple[str, dict]] = []
+    corpus: list[tuple[str, dict, str | None]] = []
     for facts in facts_list:
         if facts.raw.role != "report":
             continue
         for index, paragraph in enumerate(facts.raw.paragraphs, start=1):
-            corpus.append(
-                (
-                    paragraph,
-                    {
-                        "document": facts.raw.name,
-                        "role": "report",
-                        "role_label": "Отчёт",
-                        "label": f"фрагмент {index}",
-                        "excerpt": paragraph[:420],
-                    },
-                )
-            )
+            corpus.append((paragraph, locate(facts.raw, f"фрагмент {index}", paragraph), None))
         for item in facts.items:
             if item.name:
-                corpus.append((item.name, item.location))
+                corpus.append((item.name, item.location, item.norm_id))
             if item.result:
-                corpus.append((item.result, item.location))
+                corpus.append((item.result, item.location, item.norm_id))
         for table in facts.raw.tables:
             for excel_row, cells in table.rows:
                 text = " ".join(cell for cell in cells if cell)
                 if text:
-                    corpus.append((text, item_location_from_row(facts, table, excel_row, text)))
+                    corpus.append((text, item_location_from_row(facts, table, excel_row, text), None))
     report_ids = {
         item.norm_id
         for facts in facts_list
@@ -793,25 +782,29 @@ def _check_requirements(facts_list: list[DocFacts], findings: list[dict], semant
     for requirement in requirements:
         if requirement.item_id and requirement.item_id not in report_ids:
             continue
-        best_score = 0.0
-        best_semantic: float | None = None
-        best_place = None
-        best_text = ""
-        for text, place in corpus:
-            score = coverage_score(requirement.text, text)
-            meaning = semantic.score(requirement.text, text)
-            rank = max(score, meaning or 0)
-            if rank > max(best_score, best_semantic or 0):
-                best_score = score
-                best_semantic = meaning
-                best_place = place
-                best_text = text
-        decision = resolve_pair(
-            best_score,
-            best_semantic,
-            lexical_high=REQUIREMENT_COVERED,
-            lexical_low=LEXICAL_REQUIREMENT_LOW,
-        )
+        candidates = [
+            Evidence(text, place, coverage_score(requirement.text, text),
+                     semantic.score(requirement.text, text), code)
+            for text, place, code in corpus
+        ]
+        best, review = verify(requirement.text, requirement.item_id, candidates)
+        if review:
+            source = review.evidence[0]
+            _add(
+                findings, type_="requirement_gap", severity="warning", confidence=0.8,
+                title=REASONS[review.status] + " — " + clip(requirement.text, 90),
+                explanation=f"Требование «{requirement.text}». {REASONS[review.status]}.",
+                recommendation="Сверьте код задачи, перечень результатов и факт их передачи.",
+                locations=[requirement.location] + [e.location for e in review.evidence],
+                item_id=requirement.item_id, lexical_score=source.lexical,
+                semantic_score=source.semantic, requirement_status=review.status,
+            )
+            continue
+        best_score = best.lexical if best else 0.0
+        best_semantic = best.semantic if best else None
+        best_place = best.location if best else None
+        best_text = best.text if best else ""
+        decision = best.decision if best else "nomatch"
         if decision == "match":
             continue
         demand = requirement.text.rstrip(".")
@@ -1165,6 +1158,7 @@ def _add(
     semantic_score: float | None = None,
     judgment: str | None = None,
     quotes: list[str] | None = None,
+    requirement_status: str | None = None,
 ) -> None:
     finding = {
         "type": type_,
@@ -1185,6 +1179,8 @@ def _add(
     }
     if field:
         finding["field"] = field
+    if requirement_status:
+        finding["requirement_status"] = requirement_status
     findings.append(finding)
 
 

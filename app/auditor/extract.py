@@ -219,11 +219,11 @@ def _extract_list_works(doc: RawDoc, facts: DocFacts) -> None:
 def _requirements_from_results(facts: DocFacts) -> None:
     if facts.raw.role != "specification":
         return
-    known = {norm(item.text) for item in facts.requirements}
+    known = {(item.item_id, norm(item.text)) for item in facts.requirements}
     for item in facts.items:
-        if not item.result or norm(item.result) in known:
+        if not item.result or (item.norm_id, norm(item.result)) in known:
             continue
-        known.add(norm(item.result))
+        known.add((item.norm_id, norm(item.result)))
         facts.requirements.append(Requirement(item.result, item.location, item.norm_id))
 
 
