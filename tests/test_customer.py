@@ -113,6 +113,23 @@ def test_title_template_check_requires_uploaded_guidance():
     assert classify(raw)=='guidance'
 
 
+def test_act_service_singular_differs_from_signed_plural_subject():
+    from app.auditor.parse import RawPage
+    contract=doc('contract')
+    contract.raw.pages=[RawPage(1,'Договор\nна оказание услуг по сервисному обслуживанию\n'
+                                    'Личного кабинета и мобильного приложения','text')]
+    wrong=doc('act')
+    wrong.raw.pages=[RawPage(1,'Акт\nНаименование услуги\n'
+                                  'Оказание услуги по сервисному обслуживанию\n'
+                                  'Личного кабинета и мобильного приложения','text')]
+    correct=doc('act')
+    correct.raw.pages=[RawPage(1,'Акт\nНаименование услуги\n'
+                                      'Оказание услуг по сервисному обслуживанию','text')]
+    assert 'customer_act_subject' in findings(contract,wrong)
+    assert 'customer_act_subject' not in findings(contract,correct)
+    assert 'customer_act_subject' not in findings(wrong)
+
+
 def test_report_outline_uses_technical_assignment_numbers():
     from app.auditor.parse import RawPage
     contract=doc('contract')

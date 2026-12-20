@@ -74,6 +74,7 @@ def emit(findings, kind, title, explanation, locations, severity='warning'):
         'customer_currency': 'Валютные расходы', 'customer_review': 'Нужна ручная сверка',
         'financial_calculation': 'Финансовая таблица и калькуляция',
         'customer_form': 'Форма документа',
+        'customer_act_subject': 'Наименование услуги в акте',
         'customer_outline': 'Структура отчёта',
         'customer_photo_date': 'Дата на фотографии',
         'customer_report_month': 'Месяц в отчёте',
@@ -276,6 +277,26 @@ def check_contract_forms(docs, findings):
                  [source(place, header[0]), templates[header[1]]])
 
 
+def check_act_service_number(docs, findings):
+    contracts = [doc for doc in docs if doc.role == 'contract']
+    if len(contracts) != 1 or any(doc.role == 'addendum' for doc in docs):
+        return
+    title = next(((match[0], place)
+                  for text, place in blocks(contracts[0])[:1]
+                  for line in text.splitlines()[:7]
+                  if (match := re.search(r'на\s+оказание\s+услуг\s+по\b', line, re.I))), None)
+    if not title:
+        return
+    for act in (doc for doc in docs if doc.role == 'act'):
+        for text, place in blocks(act)[:1]:
+            line = next((line for line in text.splitlines()[:50]
+                         if re.match(r'^\s*оказание\s+услуги\s+по\b', line, re.I)), None)
+            if line:
+                emit(findings, 'customer_act_subject', 'Наименование услуги в акте отличается от предмета договора',
+                     'В предмете подписанного договора указано «оказание услуг по», а в строке акта — «оказание услуги по». Сверьте согласованную формулировку.',
+                     [source(title[1], title[0]), source(place, line)])
+
+
 def check_title_templates(docs, findings):
     templates = {}
     for guide in (d for d in docs if d.role == 'guidance'):
@@ -456,6 +477,7 @@ def check_customer(facts_list, findings):
     check_references(docs, findings)
     check_addenda(docs, findings)
     check_contract_forms(docs, findings)
+    check_act_service_number(docs, findings)
     check_title_templates(docs, findings)
     check_report_outline(docs, findings)
     check_event_photo_dates(docs, findings)
