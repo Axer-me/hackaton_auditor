@@ -65,6 +65,7 @@ class RawDoc:
     image_hash: int | None = None
     pages: list[RawPage] = field(default_factory=list)
     paragraph_pages: list[int | None] = field(default_factory=list)
+    image_count: int = 0
 
     @property
     def text(self) -> str:
@@ -375,6 +376,10 @@ def _parse_pdf(doc: RawDoc, *, deadline: float | None = None) -> None:
                     max(0, im.get("x1", 0)-im.get("x0", 0)) * max(0, im.get("bottom", 0)-im.get("top", 0)) > area * .4
                     for im in inspected.images
                 )
+                doc.image_count += sum(
+                    1 for im in inspected.images
+                    if max(0, im.get("x1", 0)-im.get("x0", 0)) * max(0, im.get("bottom", 0)-im.get("top", 0)) < area * .85
+                )
             if raster_only or image_scan or len(text.strip()) < 40:
                 result = _ocr_pdf_page(doc.path, number, deadline)
                 if result.text:
@@ -403,7 +408,7 @@ def _ocr_pdf_page(path: Path, number: int, deadline: float) -> OCRResult:
             stack.callback(page.close)
             width, height = page.get_size()
             # Bound raster memory and stay below Windows OCR's image size limit.
-            scale = min(2.0, 2500 / max(width, height))
+            scale = min(3.0, 3000 / max(width, height))
             bitmap = page.render(scale=scale)
             stack.callback(bitmap.close)
             image = bitmap.to_pil()
@@ -411,7 +416,20 @@ def _ocr_pdf_page(path: Path, number: int, deadline: float) -> OCRResult:
             with tempfile.TemporaryDirectory(prefix="auditor-ocr-") as temp_dir:
                 image_path = Path(temp_dir) / "page.png"
                 image.save(image_path)
-                return read_image_ocr(image_path, timeout=min(OCR_PAGE_TIMEOUT, max(0, deadline - time.monotonic())))
+                timeout = min(OCR_PAGE_TIMEOUT, max(0, deadline - time.monotonic()))
+                result = read_image_ocr(image_path, timeout=timeout)
+                # Нижняя половина скана часто содержит скриншот, который общий OCR страницы пропускает.
+                if result.text and image.height > 800 and time.monotonic() < deadline:
+                    band = image.crop((0, image.height // 2, image.width, image.height))
+                    band_path = Path(temp_dir) / "band.png"
+                    band.save(band_path)
+                    extra = read_image_ocr(band_path, timeout=min(OCR_PAGE_TIMEOUT, max(0, deadline - time.monotonic())))
+                    if extra.text:
+                        known = set(result.text.splitlines())
+                        added = [line for line in extra.text.splitlines() if line.strip() and line not in known]
+                        if added:
+                            result = OCRResult(result.text + "\n" + "\n".join(added), result.method, result.error)
+                return result
     except Exception:
         return OCRResult(error="OCR: не удалось отрисовать страницу (нужен pypdfium2)")
 

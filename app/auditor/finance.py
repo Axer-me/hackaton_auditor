@@ -15,7 +15,7 @@ KINDS = {
     'payment': r'плат[её]жное\s+поручение|п\s*[/\\]\s*п|\bпп\b',
     'certificate': r'бухгалтерская\s+справка|бух\.?\s*справка',
     'timesheet': r'табель(?:\s+(?:учета|рабочего)\s+(?:рабочего\s+)?времени)?',
-    'act': r'\bакт(?:\s+(?:сдачи[ -]приемки|выполненных\s+работ|оказанных\s+услуг))?\b',
+    'act': r'\b(?:акт|a[kк]t)(?:\s+(?:сдачи[ -]приемки|выполненных\s+работ|оказанных\s+услуг))?\b',
     'invoice': r'сч[её]т(?:а|у|ом|е)?(?:\s+на\s+оплату)?(?!\s*[-–]\s*(?:оферт|фактур))|сч\.(?=\s*№?\s*[\w/-]+\s*от)',
 }
 REF_PATTERN = re.compile('|'.join(f'(?P<{k}>{v})' for k,v in KINDS.items()), re.I)
@@ -154,11 +154,19 @@ def _own_header(text):
         if not hit:
             continue
         # References in narrative sentences and contents are not document headers.
-        if hit.lastgroup=='timesheet' and not re.match(r'^ТАБЕЛЬ\s*$',stripped) and 'учета' not in stripped.lower():
+        if hit.lastgroup=='timesheet' and not re.match(r'^ТАБЕЛЬ\b',stripped,re.I) and 'учета' not in stripped.lower():
             continue
         if hit.lastgroup in {'certificate','timesheet'} and re.search(r'прилагается|представлен|прилагаем',stripped,re.I):
             continue
         ref=references(stripped)[0]
+        if ref.kind=='act' and not ref.date:
+            # OCR часто рвёт заголовок акта: дата стоит на соседней строке, а не в самой шапке.
+            nearby=re.search(r'(?:выполненных\s+работ|оказанных\s+услуг|сдачи[ -]?приемки).{0,40}?от\s*('+DATE+')',
+                             text[:500], re.I)
+            if not nearby:
+                nearby=re.search(r'\bот\s*('+DATE+')', text[:350], re.I)
+            if nearby:
+                ref=Reference(ref.kind, ref.number, date_key(nearby[1]), stripped)
         if ref.kind not in {'certificate','timesheet'} and not ref.number and not (ref.kind=='act' and ref.date):
             continue
         return ref, stripped
@@ -229,7 +237,7 @@ def primary_documents(doc, views):
                         section=re.search(r'номер\s+документа[\s\S]{0,180}',text,re.I)
                         if section:
                             ds=re.findall(DATE,section[0])
-                            identifier=re.search(r'\b[0ОO]{2,}[З3][КK][\s-]*[0ОOЗз\d]{3,}',section[0],re.I)
+                            identifier=re.search(r'\b[0ОO]{2,}[З3][КK][\s-]*[0ОOЗз\d]{3,}',stripped+' '+section[0],re.I)
                             ref=Reference(ref.kind,number_key(identifier[0]) if identifier else ref.number,date_key(ds[0]) if ds else None,heading)
             if ref.kind=='payment' and not ref.date:
                 stamps=re.findall(DATE,written_dates(text[:900]))
@@ -358,6 +366,16 @@ def check_financial_documents(doc,findings,period=None):
                     emit(findings,'customer_payment_period','Назначение платежа относится к другому периоду',
                          f'В строке есть счёт за отчётный месяц, но связанные платежи называют период услуги {months}. Проверьте, есть ли платёж за текущий период.',
                          [period[2],row.location,*[source(p.location,purpose[1]) for p,purpose in purposes]],'warning')
+        invoices=[p for p in matched if p.ref.kind in {'invoice','vat_invoice'} and p.ref.number]
+        payments=[p for p in matched if p.ref.kind=='payment']
+        if invoices and payments:
+            invoice_numbers={p.ref.number for p in invoices}
+            linked=any(ref.kind in {'invoice','vat_invoice'} and ref.number in invoice_numbers
+                       for payment in payments for ref in references(payment.text))
+            if not linked:
+                _add(findings,'primary_missing','Нет платёжного поручения по указанному счёту',
+                     'В строке есть счёт и платёж, но ни одно связанное поручение не ссылается на этот счёт.',
+                     [row.location, invoices[0].location, payments[0].location],'warning')
         indicated=re.fullmatch(r'\s*(\d+)\s*(?:[-–]\s*(\d+))?\s*',row.pages)
         if indicated and matched:
             lo=int(indicated[1]);hi=int(indicated[2] or indicated[1])
@@ -366,6 +384,12 @@ def check_financial_documents(doc,findings,period=None):
                 _add(findings,'primary_pages','Ссылка на страницу не ведёт к сопоставленным подтверждениям',
                      f'В строке указаны страницы {row.pages}, подтверждения найдены на страницах {", ".join(map(str,sorted(known)))}.',
                      [row.location,*[p.location for p in matched[:2]]])
+            else:
+                table_pages={view.table.page for view in views if view.table.page}
+                if lo in table_pages and known and min(known)>lo:
+                    _add(findings,'primary_pages','Ссылка на страницы включает саму финансовую таблицу',
+                         f'В строке указаны страницы {row.pages}, а подтверждающие документы начинаются со страницы {min(known)}.',
+                         [row.location,*[p.location for p in matched[:2]]])
     # A shared certificate supports the sum of all linked rows, not each row individually.
     amount_findings={}
     for primary,related in by_primary.values():

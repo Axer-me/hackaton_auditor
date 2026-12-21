@@ -81,6 +81,9 @@ def emit(findings, kind, title, explanation, locations, severity='warning'):
         'customer_report_month': 'Месяц в отчёте',
         'customer_addendum': 'Дополнительное соглашение',
         'customer_internal_reference': 'Реквизиты внутри документа',
+        'customer_report_evidence': 'Подтверждения в отчёте',
+        'customer_service_period': 'Срок услуги по ТЗ',
+        'customer_photos': 'Фотоматериалы отчёта',
     }.get(kind, kind)
 
 
@@ -225,7 +228,11 @@ def check_dates(docs, findings, period):
                 if 'аванс' in folded and 'зарплат' in folded:
                     allowed = {current}
                 elif any(k in folded for k in ('ндфл', 'единый налоговый', 'енп')):
-                    allowed = {current, following}
+                    # Налоги обычно платят в следующем месяце. Для ЕНП/НДФЛ
+                    # заказчик допускает ещё конец текущего месяца, не его середину.
+                    allowed = {following}
+                    if (payment.year, payment.month) == current and payment.day >= 25:
+                        allowed = {current, following}
                 elif any(k in folded for k in ('заработн', 'зарплат', 'страхов', 'налог')):
                     allowed = {following}
                 if allowed and (payment.year, payment.month) not in allowed:
@@ -326,6 +333,34 @@ def check_act_service_number(docs, findings):
                 emit(findings, 'customer_act_subject', 'Наименование услуги в акте отличается от предмета договора',
                      'В предмете подписанного договора указано «оказание услуг по», а в строке акта — «оказание услуги по». Сверьте согласованную формулировку.',
                      [source(title[1], title[0]), source(place, line)])
+
+
+def check_contract_title_pages(docs, findings):
+    """If the signed regulation points to a title-page sample, require the approval blocks."""
+    contracts = [d for d in docs if d.role == 'contract']
+    if len(contracts) != 1:
+        return
+    contract = contracts[0]
+    if not (re.search(r'титульн\w*\s+лист', contract.text, re.I) and re.search(r'образец', contract.text, re.I)):
+        return
+    rule = next((source(place, line) for text, place in blocks(contract)
+                 for line in text.splitlines() if re.search(r'титульн\w*\s+лист', line, re.I)), None)
+    if not rule:
+        return
+    required = {'report': ('соглас', 'утвержд'), 'financial': ('утвержд',)}
+    for doc in docs:
+        if doc.role not in required:
+            continue
+        first = blocks(doc)[:1]
+        if not first:
+            continue
+        text, place = first[0]
+        title = text[:1100].lower()
+        missing = [key for key in required[doc.role] if key not in title and not (key == 'утвержд' and 'утверждаю' in title)]
+        if missing:
+            emit(findings, 'customer_form', 'Титульный лист не содержит блоков согласования или утверждения',
+                 'Регламент подписанного договора отсылает к образцу титульного листа. На первой странице нет нужных блоков согласования или утверждения.',
+                 [source(place, text[:400]), rule])
 
 
 def check_title_templates(docs, findings):
@@ -497,6 +532,214 @@ def check_tables(doc, findings):
                      f'Сумма полностью прочитанных строк {sum(rows)}, итог {total}.', [place], 'critical')
 
 
+def _month_ids(text):
+    found = []
+    for raw in re.findall(r'(?<!\d)(20\d{2})(\d{2})(\d{2})(?!\d)', text):
+        year, month, day = map(int, raw)
+        try:
+            found.append(date(year, month, day))
+        except ValueError:
+            continue
+    for raw in re.findall(DATE, written_dates(text)):
+        parsed = as_date(raw)
+        if parsed:
+            found.append(parsed)
+    return found
+
+
+def check_report_screenshot_dates(docs, findings, period):
+    if not period:
+        return
+    start, end, period_place = period
+    for doc in (d for d in docs if d.role == 'report'):
+        for text, place in blocks(doc):
+            stamps = _month_ids(text)
+            outside_ids = [d for d in stamps if re.search(rf'{d.strftime("%Y%m%d")}', text) and (d.year, d.month) != (end.year, end.month)]
+            month_dates = [d for d in stamps if (d.year, d.month) != (end.year, end.month)
+                           and abs((d.year - end.year) * 12 + d.month - end.month) <= 3]
+            clusters = {}
+            for item in month_dates:
+                clusters.setdefault((item.year, item.month), []).append(item)
+            foreign = next((items for items in clusters.values() if len(items) >= 3), None)
+            if len(outside_ids) >= 2 or foreign:
+                sample = outside_ids[:3] or foreign[:3]
+                shown = ', '.join(d.strftime('%d.%m.%Y') for d in sample)
+                emit(findings, 'customer_report_evidence', 'На скриншоте указаны даты вне отчётного периода',
+                     f'В отчёте за {end.strftime("%m.%Y")} распознаны даты {shown}. Сверьте период на скриншоте с отчётным месяцем.',
+                     [period_place, source(place, text[:500])])
+
+
+def _mailing_claim(report):
+    for text, place in blocks(report):
+        match = re.search(r'осуществлен[оы]\s+(\d+)\s+рассыл', text, re.I)
+        if match:
+            return int(match[1]), source(place, match[0]), place.get('page') or 0
+    return None
+
+
+def _mailing_evidence_count(report, after_page):
+    seen = set()
+    started = False
+    for text, place in blocks(report):
+        page = place.get('page') or 0
+        if page < after_page:
+            continue
+        if not started:
+            if re.search(r'осуществлен[оы]\s+\d+\s+рассыл', text, re.I):
+                started = True
+            else:
+                continue
+        if started and page > after_page and re.search(r'^\s*3\.\d+(?:\.\d+)?\b', text, re.M):
+            break
+        for line in text.splitlines():
+            match = re.match(r'^\s*(\d+|[ЗзБб])\s*[.)]\s+\S', line)
+            if not match or re.match(r'^\s*\d+\.\d+', line):
+                continue
+            token = match[1].lower().replace('з', '3').replace('б', '6')
+            if token.isdigit():
+                seen.add(int(token))
+    return max(seen) if seen else 0
+
+
+def _act_mailing_quantity(act):
+    rows = []
+    for table in act.tables:
+        rows.extend(table.rows)
+        if table.raw_rows:
+            rows.extend(enumerate(table.raw_rows, 1))
+    for _, cells in rows:
+        joined = ' '.join(cells)
+        code = cells[0].strip().rstrip('.') if cells else ''
+        if code == '7.1.3' or (re.search(r'мастер-шаблона', joined, re.I)
+                               and re.search(r'разработка\s+[mм]\s+письма', joined, re.I)
+                               and re.search(r'4-х', joined, re.I)
+                               and not re.search(r'кастом', joined, re.I)):
+            if len(cells) >= 7 and numeric_cell(cells[6]) is not None:
+                return int(numeric_cell(cells[6])), joined
+    text = act.text
+    match = re.search(r'7\.1\.3\s+шт\s+\d+\s+[\d\s]+,\d{2}\s+[\d\s]+,\d{2}\s+(\d+)\s+', text, re.I)
+    if match:
+        return int(match[1]), match[0]
+    return None
+
+
+def check_mailing_counts(docs, findings):
+    reports = [d for d in docs if d.role == 'report']
+    acts = [d for d in docs if d.role == 'act']
+    if len(reports) != 1:
+        return
+    report = reports[0]
+    claim = _mailing_claim(report)
+    evidence = _mailing_evidence_count(report, claim[2] if claim else 1)
+    if claim and evidence >= 3 and claim[0] != evidence:
+        emit(findings, 'customer_report_evidence', 'Количество рассылок в отчёте не совпадает с подтверждениями',
+             f'В тексте указано {claim[0]} рассылок, дальше в отчёте перечислено {evidence} подтверждений.',
+             [claim[1]])
+    if not acts or evidence < 3:
+        return
+    quantity = _act_mailing_quantity(acts[0])
+    if quantity and quantity[0] != evidence:
+        emit(findings, 'customer_report_evidence', 'Количество услуг в акте не совпадает с отчётом',
+             f'В акте указано {quantity[0]}, в содержательном отчёте подтверждено {evidence} рассылок.',
+             [locate_act(acts[0], quantity[1]), claim[1] if claim else source(blocks(report)[0][1], report.text[:200])])
+
+
+def locate_act(act, excerpt):
+    from app.auditor.extract import locate
+    return locate(act, 'акт', excerpt[:400])
+
+
+def _contract_date(docs):
+    for doc in docs:
+        head = doc.text[:4000]
+        match = re.search(r'договор[а-я]*\s+от\s+[«"]?(\d{1,2})[»"]?\s+([а-яё]+)\s+(20\d{2})', head, re.I)
+        if match:
+            stem = match[2].lower()
+            number = next((i for i, prefix in enumerate(MONTHS, 1) if stem.startswith(prefix)), None)
+            if number:
+                try:
+                    return date(int(match[3]), number, int(match[1]))
+                except ValueError:
+                    continue
+        match = re.search(r'договор[а-я]*\s+от\s+(' + DATE + ')', head, re.I)
+        if match and as_date(match[1]):
+            return as_date(match[1])
+    return None
+
+
+def check_one_time_service_period(docs, findings, period):
+    if not period:
+        return
+    contracts = [d for d in docs if d.role == 'contract']
+    financials = [d for d in docs if d.role == 'financial']
+    if len(contracts) != 1 or not financials:
+        return
+    signed = _contract_date(docs)
+    if not signed:
+        return
+    start, end, period_place = period
+    from app.auditor.finance import financial_rows
+    text = contracts[0].text
+    for doc in financials:
+        rows, _ = financial_rows(doc)
+        for row in rows:
+            if not row.actual or row.actual <= 0:
+                continue
+            title = row.name.strip()
+            if len(title) < 12:
+                continue
+            heading = re.search(rf'(?:^|\n)\s*(\d+(?:\.\d+)+)\.?\s*{re.escape(title[:40])}', text, re.I)
+            if not heading:
+                continue
+            rest = text[heading.end():]
+            depth = heading[1].count('.')
+            nxt = re.search(rf'\n\s*\d+(?:\.\d+){{{depth}}}(?!\.\d)', rest)
+            body = rest[:nxt.start()] if nxt else rest[:900]
+            clause = re.search(r'в течение\s+(\d+)\s+дней с даты заключения договора', body, re.I)
+            if not clause:
+                continue
+            days = int(clause[1])
+            first_end = date.fromordinal(signed.toordinal() + days)
+            windows = [(signed, first_end)]
+            if re.search(r'через\s+6\s+месяц', body, re.I):
+                month = signed.month + 6
+                year = signed.year + (month - 1) // 12
+                month = (month - 1) % 12 + 1
+                day = min(signed.day, calendar.monthrange(year, month)[1])
+                second = date(year, month, day)
+                windows.append((second, date.fromordinal(second.toordinal() + days)))
+            if any(window_start <= end and start <= window_end for window_start, window_end in windows):
+                continue
+            emit(findings, 'customer_service_period', 'Услуга в финансовом отчёте вне срока ТЗ',
+                 f'По ТЗ услуга «{title}» оказывается в течение {days} дней с даты заключения договора'
+                 + (' и повторно через 6 месяцев' if len(windows) > 1 else '')
+                 + f'. Отчётный период {start.strftime("%d.%m.%Y")}–{end.strftime("%d.%m.%Y")} в эти сроки не входит.',
+                 [period_place, row.location, source(blocks(contracts[0])[0][1], body[:300])])
+
+
+def check_report_photos(docs, findings):
+    contracts = [d for d in docs if d.role == 'contract']
+    reports = [d for d in docs if d.role == 'report']
+    if len(contracts) != 1 or len(reports) != 1:
+        return
+    contract, report = contracts[0], reports[0]
+    if not report.pages or not re.search(r'фотоматериал', contract.text, re.I):
+        return
+    scanned = sum(1 for page in report.pages if page.method != 'text')
+    if report.pages and scanned / len(report.pages) > .5:
+        return
+    if report.image_count:
+        return
+    rule = next((source(place, line) for text, place in blocks(contract)
+                 for line in text.splitlines() if re.search(r'фотоматериал', line, re.I)), None)
+    first = blocks(report)[:1]
+    if not rule or not first:
+        return
+    emit(findings, 'customer_photos', 'В содержательном отчёте нет фотоматериалов',
+         'Регламент подписанного договора требует, чтобы основная часть содержала данные и фотоматериалы и чтобы отчёт иллюстрировал оказанные услуги. В отчёте не найдено ни одного вложенного изображения.',
+         [source(first[0][1], first[0][0][:300]), rule])
+
+
 def check_customer(facts_list, findings):
     docs = [f.raw for f in facts_list]
     if not any(d.role in {'contract', 'financial', 'act', 'invoice'} for d in docs):
@@ -505,14 +748,19 @@ def check_customer(facts_list, findings):
     check_invoice_service_months(docs, findings, period)
     check_act_actual_period(docs, findings, period)
     check_report_months(docs, findings, period)
+    check_report_screenshot_dates(docs, findings, period)
+    check_mailing_counts(docs, findings)
     check_dates(docs, findings, period)
     check_references(docs, findings)
     check_addenda(docs, findings)
     check_contract_forms(docs, findings)
     check_act_service_number(docs, findings)
+    check_contract_title_pages(docs, findings)
     check_title_templates(docs, findings)
     check_report_outline(docs, findings)
     check_event_photo_dates(docs, findings)
+    check_one_time_service_period(docs, findings, period)
+    check_report_photos(docs, findings)
     check_upd(docs, findings)
     check_financial_calculation(docs, findings)
     totals = [(d, payable(d)) for d in docs if d.role in {'act', 'invoice', 'financial'}]
@@ -698,6 +946,19 @@ def check_financial_calculation(docs, findings):
                 emit(findings, 'financial_calculation', 'Финансовая таблица объединяет позиции калькуляции',
                      f'В калькуляции {len(estimates)} отдельных услуг, в финансовой таблице одна общая строка на их совокупную стоимость. Нельзя сверить единицы, количество и затраты по каждой услуге.',
                      [place, *[p for _, p in estimates[:3]]])
+                units = sorted({_unit_key(v['unit']) for v, _ in estimates if v.get('unit')})
+                row_unit = _unit_key(row['unit']) if row.get('unit') else ''
+                qty = numeric_cell(row['quantity'])
+                calc_qty = {numeric_cell(v['quantity']) for v, _ in estimates}
+                changed = []
+                if row_unit and units and row_unit not in units:
+                    changed.append(f'единица «{row["unit"]}» вместо {", ".join(units)}')
+                if qty is not None and qty not in calc_qty:
+                    changed.append(f'количество {qty}')
+                if changed:
+                    emit(findings, 'financial_calculation', 'Единица и количество финансовой строки не совпадают с калькуляцией',
+                         'В общей строке указаны ' + '; '.join(changed) + '. Стоимость по отдельным позициям калькуляции из такой строки не восстанавливается.',
+                         [place, *[p for _, p in estimates[:3]]])
                 continue
         used = set()
         for row, place in rows:

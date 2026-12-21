@@ -182,3 +182,21 @@ def test_different_currencies_are_not_compared_as_rubles():
               ['Акт № 7 от 30.11.2025\nВалюта CNY\nВсего к оплате: 100,00'])
     _,found=run(d)
     assert not any(f['type']=='primary_amount' for f in found)
+
+
+def test_act_header_uses_date_from_ocr_title_line():
+    d=finance([['1','Выставка','1','100','Акт выполненных работ от 20.05.2026','100','2']],
+              ['5. AKT выполненных работ от 20.05.2026 к договору\nАКТ ВЫПОЛНЕННЫХ РАБОТ\nк договору от 14.04.2026'])
+    _,found=run(d)
+    assert not any(f['type'] in {'primary_missing','primary_review'} for f in found)
+
+
+def test_page_reference_should_not_start_on_financial_table():
+    d=finance([['1','Выставка','1','100','Акт № 7 от 14.04.2026','100','1-3']],
+              ['Акт № 7 от 14.04.2026\nВсего к оплате: 100,00','Продолжение акта'])
+    _,found=run(d)
+    assert any(f['type']=='primary_pages' and 'таблиц' in f['title'] for f in found)
+    d.tables[0].raw_rows[3][6]='2-3'
+    d.tables[0].rows[0][1][6]='2-3'
+    _,found=run(d)
+    assert not any(f['type']=='primary_pages' for f in found)

@@ -112,6 +112,24 @@ def test_undated_addendum_is_review_not_contract_violation():
     assert 'не применяются автоматически' in review[0]['explanation']
 
 
+def test_contract_regulation_title_blocks_without_separate_guidance():
+    from app.auditor.parse import RawPage
+    contract=doc('contract','4.2. Образец титульного листа Содержательного отчета\n'
+                            '5.2. Образец титульного листа Финансового отчета')
+    bad=doc('report')
+    bad.raw.pages=[RawPage(1,'СОДЕРЖАТЕЛЬНЫЙ ОТЧЕТ\nПериод март 2025','text')]
+    good=doc('report')
+    good.raw.pages=[RawPage(1,'СОГЛАСОВАНО УТВЕРЖДАЮ\nСОДЕРЖАТЕЛЬНЫЙ ОТЧЕТ','text')]
+    fin_bad=doc('financial')
+    fin_bad.raw.pages=[RawPage(1,'ФИНАНСОВЫЙ ОТЧЕТ\nПериод март 2025','text')]
+    fin_good=doc('financial')
+    fin_good.raw.pages=[RawPage(1,'УТВЕРЖДАЮ\nФИНАНСОВЫЙ ОТЧЕТ','text')]
+    assert 'customer_form' in findings(contract, bad)
+    assert 'customer_form' not in findings(contract, good)
+    assert 'customer_form' in findings(contract, fin_bad)
+    assert 'customer_form' not in findings(contract, fin_good)
+
+
 def test_title_template_check_requires_uploaded_guidance():
     from app.auditor.parse import classify
     guidance=doc('guidance','Титульный лист к Содержательному отчету\nСОГЛАСОВАНО УТВЕРЖДЕНО\n'
@@ -276,6 +294,7 @@ def test_financial_items_follow_calculation_without_requiring_all_items():
     found=[]
     check_financial_calculation([doc('contract',tables=[calc]).raw,doc('financial',tables=[fin]).raw],found)
     assert any(f['type']=='financial_calculation' and 'объединяет' in f['title'] for f in found)
+    assert any(f['type']=='financial_calculation' and 'Единица и количество' in f['title'] for f in found)
 
 
 def test_financial_item_fields_and_order_against_calculation():
@@ -292,3 +311,60 @@ def test_financial_item_fields_and_order_against_calculation():
     check_financial_calculation([doc('contract',tables=[calc]).raw,doc('financial',tables=[fin]).raw],found)
     assert any('Порядок' in f['title'] for f in found)
     assert any('Финансовая строка отличается' in f['title'] and 'единица измерения' in f['explanation'] for f in found)
+
+
+def test_enp_in_the_middle_of_report_month_is_not_treated_as_current_tax():
+    from app.auditor.parse import RawPage
+    report=doc('financial')
+    period=RawPage(1,'Период 01.11.2025 - 30.11.2025','text')
+    report.raw.pages=[period, RawPage(8,'21.11.2025 21.11.2025\nПЛАТЁЖНОЕ ПОРУЧЕНИЕ 2311\nЕдиный налоговый платеж','text')]
+    assert 'customer_payment_period' in findings(report)
+    report.raw.pages[1].text='23.12.2025 23.12.2025\nПЛАТЁЖНОЕ ПОРУЧЕНИЕ 2577\nЕдиный налоговый платеж'
+    assert 'customer_payment_period' not in findings(report)
+    report.raw.pages[1].text='25.11.2025 25.11.2025\nПЛАТЁЖНОЕ ПОРУЧЕНИЕ 2500\nЕдиный налоговый платеж'
+    assert 'customer_payment_period' not in findings(report)
+
+
+def test_screenshot_mailing_ids_outside_report_month():
+    period=doc('financial','Период 01.11.2025 - 30.11.2025')
+    bad=doc('report','Отчеты по рассылкам\n20251022_Опрос\n20251014_Сделано в Москве')
+    good=doc('report','Отчеты по рассылкам\n20251112_Диагностика\n20251118_Масштабирование')
+    assert 'customer_report_evidence' in findings(period, bad)
+    assert 'customer_report_evidence' not in findings(period, good)
+
+
+def test_mailing_claim_and_act_quantity_against_listed_confirmations():
+    report=doc('report',
+               'В октябре осуществлено 11 рассылок',
+               '1. Первая\n2. Вторая\n3. Третья\n4. Четвертая\n5. Пятая\n6. Шестая')
+    act=doc('act','Акт')
+    act.raw.paragraphs=['7.1.3 шт 70 27 500,00 1 925 000,00 11 27 500,00 302 500,00']
+    found=findings(report, act)
+    assert 'customer_report_evidence' in found
+
+
+def test_one_time_analysis_outside_contract_window():
+    from app.auditor.parse import RawPage
+    contract=doc('contract','Договор от 11 июля 2025\n3.1. Анализ продуктов Заказчика\n'
+                            '3.1.1. Исполнитель в течение 10 дней с даты заключения договора и через 6 месяцев повторно проводит анализ\n'
+                            '3.2. Разработка карт коммуникаций\n3.2.1. Карты разрабатываются после анализа')
+    financial=doc('financial','Период 01.11.2025 - 30.11.2025')
+    financial.raw.pages=[RawPage(1,'Период 01.11.2025 - 30.11.2025','text')]
+    financial.raw.tables=[RawTable(None,1,1,
+        ['Наименование','Фактические затраты','Реквизиты первичных документов','Стр. отчета'],
+        [(2,['Анализ продуктов Заказчика','210000','Бух. справка','5'])],
+        page=1,
+        raw_rows=[['Наименование','Фактические затраты','Реквизиты первичных документов','Стр. отчета'],
+                  ['Анализ продуктов Заказчика','210000','Бух. справка','5']])]
+    assert 'customer_service_period' in findings(contract, financial)
+
+
+def test_report_without_photos_when_regulation_requires_them():
+    from app.auditor.parse import RawPage
+    contract=doc('contract','Содержательный отчет сопровождается фотоматериалами')
+    report=doc('report','Содержательный отчет')
+    report.raw.pages=[RawPage(1,'Содержательный отчет','text')]
+    report.raw.image_count=0
+    assert 'customer_photos' in findings(contract, report)
+    report.raw.image_count=3
+    assert 'customer_photos' not in findings(contract, report)

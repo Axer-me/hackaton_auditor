@@ -37,22 +37,46 @@ def hamming(left: int, right: int) -> int:
     return (left ^ right).bit_count()
 
 
+def _tesseract_executable() -> str | None:
+    found = shutil.which("tesseract")
+    if found:
+        return found
+    return next((str(p) for p in (
+        Path(r"C:\Program Files\Tesseract-OCR\tesseract.exe"),
+        Path(r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe"),
+    ) if p.exists()), None)
+
+
+def _tessdata_dir(executable: str) -> Path | None:
+    candidates = []
+    env = os.environ.get("TESSDATA_PREFIX")
+    if env:
+        candidates.append(Path(env))
+    candidates.append(Path(executable).parent / "tessdata")
+    local = os.environ.get("LOCALAPPDATA")
+    if local:
+        candidates.append(Path(local) / "auditor-tessdata")
+    for folder in candidates:
+        if (folder / "rus.traineddata").exists() and (folder / "eng.traineddata").exists():
+            return folder
+    return None
+
+
 def read_image_ocr(path: Path, timeout: float = OCR_PAGE_TIMEOUT) -> OCRResult:
     """Local OCR with one shared time budget; never include source text in errors."""
     deadline = time.monotonic() + timeout
     if timeout <= 0:
         return OCRResult(error="OCR: исчерпан лимит времени")
-    executable = shutil.which("tesseract")
-    if not executable:
-        executable = next((str(p) for p in (
-            Path(r"C:\Program Files\Tesseract-OCR\tesseract.exe"),
-            Path(r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe"),
-        ) if p.exists()), None)
+    executable = _tesseract_executable()
     errors = []
     if executable:
         try:
+            command = [executable, str(path.resolve()), "stdout", "-l", "rus+eng", "--psm", "6"]
+            tessdata = _tessdata_dir(executable)
+            if tessdata:
+                command.extend(["--tessdata-dir", str(tessdata)])
             result = subprocess.run(
-                [executable, str(path.resolve()), "stdout", "-l", "rus+eng"],
+                command,
                 capture_output=True, timeout=max(.01, (deadline-time.monotonic()) / (2 if os.name == "nt" else 1)),
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
