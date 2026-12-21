@@ -1,13 +1,13 @@
 [
   {
     "package": "Договор 1 / С ошибками",
-    "seconds": 16.76,
+    "seconds": 14.22,
     "summary": {
       "documents": 5,
       "tasks": 0,
-      "findings": 20,
+      "findings": 23,
       "critical": 6,
-      "warning": 13,
+      "warning": 16,
       "info": 1,
       "amount_gap": 160900.0
     },
@@ -29,8 +29,11 @@
       "primary_missing",
       "primary_missing",
       "customer_act_period",
+      "customer_internal_reference",
       "customer_invoice_date",
       "customer_invoice_period",
+      "customer_payment_period",
+      "customer_payment_period",
       "customer_payment_period",
       "customer_profit",
       "customer_report_month",
@@ -112,6 +115,14 @@
         ]
       },
       {
+        "type": "customer_internal_reference",
+        "severity": "warning",
+        "pages": [
+          5,
+          5
+        ]
+      },
+      {
         "type": "customer_invoice_date",
         "severity": "warning",
         "pages": [
@@ -125,6 +136,23 @@
         "pages": [
           1,
           1
+        ]
+      },
+      {
+        "type": "customer_payment_period",
+        "severity": "warning",
+        "pages": [
+          1,
+          7
+        ]
+      },
+      {
+        "type": "customer_payment_period",
+        "severity": "warning",
+        "pages": [
+          1,
+          2,
+          14
         ]
       },
       {
@@ -224,7 +252,7 @@
   },
   {
     "package": "Договор 1 / Принятый",
-    "seconds": 15.06,
+    "seconds": 11.98,
     "summary": {
       "documents": 5,
       "tasks": 0,
@@ -257,7 +285,7 @@
   },
   {
     "package": "Договор 2 / С ошибками",
-    "seconds": 12.77,
+    "seconds": 10.84,
     "summary": {
       "documents": 4,
       "tasks": 0,
@@ -344,7 +372,7 @@
   },
   {
     "package": "Договор 2 / Принятый",
-    "seconds": 13.27,
+    "seconds": 10.58,
     "summary": {
       "documents": 5,
       "tasks": 0,
@@ -387,7 +415,7 @@
   },
   {
     "package": "Договор 3 / С ошибками",
-    "seconds": 16.72,
+    "seconds": 14.05,
     "summary": {
       "documents": 4,
       "tasks": 0,
@@ -480,7 +508,7 @@
   },
   {
     "package": "Договор 3 / Принятый",
-    "seconds": 17.78,
+    "seconds": 15.48,
     "summary": {
       "documents": 4,
       "tasks": 0,

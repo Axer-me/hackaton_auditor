@@ -134,6 +134,38 @@ def test_payment_invoice_reference_does_not_confuse_bank_account():
     assert any('Платёж ссылается' in f['title'] for f in found)
 
 
+def test_linked_payment_purpose_must_include_current_service_month():
+    from datetime import date
+
+    proof='Счет №11095 от 30.11.2025, ПП №2309 от 21.11.2025'
+    row=['1','Ежемесячная оплата сервиса','1','180000',proof,'180000','2']
+    invoice='Счет на оплату №11095 от 30.11.2025'
+    old_payment=('Платежное поручение №2309 от 21.11.2025\n'
+                 'Оплата по сч.№9999 от 31 октября 2025 г. за оказание услуг подписки на сервис за октябрь')
+    d=finance([row],[invoice,old_payment])
+    period=(date(2025,11,1),date(2025,11,30),{'document':'financial.pdf','label':'период','excerpt':'ноябрь 2025'})
+    found=[]
+    check_financial_documents(d,found,period)
+    assert any(f['type']=='customer_payment_period' for f in found)
+    d.tables[0].raw_rows[3][4]+=', ПП №2550 от 16.12.2025'
+    d.pages.append(RawPage(4,'Платежное поручение №2550 от 16.12.2025\n'
+                          'Оплата по сч.№11095 от 30 ноября 2025 г. за оказание услуг подписки на сервис за ноябрь','text'))
+    found=[]
+    check_financial_documents(d,found,period)
+    assert not any(f['type']=='customer_payment_period' for f in found)
+
+
+def test_certificate_application_number_is_consistent_inside_document():
+    d=finance([],['Бухгалтерская справка\nпо Заявке №4 к договору\n'
+                  'К зачёту по Заявке №5 принята сумма 100,00'])
+    _,found=run(d)
+    warning=next(f for f in found if f['type']=='customer_internal_reference')
+    assert {loc['page'] for loc in warning['locations']}=={2}
+    d.pages[1].text=d.pages[1].text.replace('Заявке №5','Заявке №4')
+    _,found=run(d)
+    assert not any(f['type']=='customer_internal_reference' for f in found)
+
+
 def test_note_amount_requires_unique_service_link():
     d=finance([['1','Подписка CloudMail','1','200','Счет-фактура № 7 от 30.11.2025','200','2']],
               ['Счет-фактура № 7 от 30.11.2025\nCloudMail\nВсего к оплате: 200,00',

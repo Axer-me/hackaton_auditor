@@ -206,6 +206,20 @@ def test_form_approval_date_does_not_change_timesheet_period():
     assert 'customer_invoice_date' in findings(report,doc('invoice','Счет на оплату № 5 от 10 ноября 2025 г.'))
 
 
+def test_salary_payment_date_above_title_is_checked_but_advance_is_allowed():
+    from app.auditor.parse import RawPage
+
+    report=doc('financial')
+    period=RawPage(1,'Период 01.11.2025 - 30.11.2025','text')
+    payment='10.11.2025 10.11.2025 0401060\nПоступ. в банк плат.\nПЛАТЕЖНОЕ ПОРУЧЕНИЕ №314\nЗаработная плата согласно реестру'
+    report.raw.pages=[period,RawPage(7,payment,'text')]
+    assert 'customer_payment_period' in findings(report)
+    report.raw.pages[1].text=payment.replace('Заработная плата','Аванс')
+    assert 'customer_payment_period' not in findings(report)
+    report.raw.pages[1].text=payment.replace('10.11.2025 10.11.2025','10.11.2025 11.11.2025')
+    assert 'customer_payment_period' not in findings(report)
+
+
 def test_upd_column_numbers_and_unit_codes_are_not_name_conflicts():
     headers=['Наименование услуги','Количество','Единица измерения','Стоимость услуг']
     t=RawTable(None,1,1,headers,[(2,['Аренда помещения','126','кв.м.','100000'])])

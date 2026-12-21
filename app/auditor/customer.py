@@ -80,6 +80,7 @@ def emit(findings, kind, title, explanation, locations, severity='warning'):
         'customer_photo_date': 'Дата на фотографии',
         'customer_report_month': 'Месяц в отчёте',
         'customer_addendum': 'Дополнительное соглашение',
+        'customer_internal_reference': 'Реквизиты внутри документа',
     }.get(kind, kind)
 
 
@@ -207,9 +208,17 @@ def check_dates(docs, findings, period):
                          'Месяц табеля отличается от отчётного месяца.', [period_place, source(place, text[:600])])
             if re.search(r'^\s*плат[её]жное\s+поручение', text, re.I | re.M):
                 m = re.search(r'плат[её]жное\s+поручение[\s\S]{0,90}?(' + DATE + ')', text, re.I)
-                if not m or not as_date(m[1]):
+                payment = as_date(m[1]) if m else None
+                if payment is None:
+                    # Some bank forms print the date twice above the payment title.
+                    # Two identical stamps avoid mistaking a later invoice date for it.
+                    lines = date_text.splitlines()
+                    first_line = lines[0] if lines else ''
+                    stamps = [as_date(value) for value in re.findall(DATE, first_line)]
+                    if len(stamps) >= 2 and stamps[0] == stamps[1]:
+                        payment = stamps[0]
+                if payment is None:
                     continue
-                payment = as_date(m[1])
                 current = (end.year, end.month)
                 following = (end.year+1, 1) if end.month == 12 else (end.year, end.month+1)
                 allowed = None
@@ -519,7 +528,7 @@ def check_customer(facts_list, findings):
         if doc.role != 'financial':
             continue
         check_tables(doc, findings)
-        finance_checks.append(check_financial_documents(doc, findings))
+        finance_checks.append(check_financial_documents(doc, findings, period))
         check_currency_evidence(doc, findings)
         for text, place in blocks(doc):
             if re.search(r'\bприбыль\b', text, re.I) and contracts and not any(re.search(r'\bприбыл', c.text, re.I) for c in contracts):

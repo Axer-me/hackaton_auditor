@@ -1,0 +1,161 @@
+{
+  "embeddings": true,
+  "llm": false,
+  "development": {
+    "size": 56,
+    "tp": 32,
+    "tn": 22,
+    "fp": 2,
+    "fn": 0,
+    "precision": 0.9412,
+    "recall": 1.0,
+    "f1": 0.9697,
+    "categories": {
+      "completed": {
+        "tp": 0,
+        "tn": 8,
+        "fp": 0,
+        "fn": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "control": {
+        "tp": 0,
+        "tn": 8,
+        "fp": 0,
+        "fn": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "negative": {
+        "tp": 8,
+        "tn": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "planned": {
+        "tp": 8,
+        "tn": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "partial": {
+        "tp": 8,
+        "tn": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "other_task": {
+        "tp": 8,
+        "tn": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "paraphrase": {
+        "tp": 0,
+        "tn": 6,
+        "fp": 2,
+        "fn": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      }
+    },
+    "errors": [
+      "d04-paraphrase",
+      "d05-paraphrase"
+    ]
+  },
+  "test": {
+    "size": 84,
+    "tp": 48,
+    "tn": 35,
+    "fp": 1,
+    "fn": 0,
+    "precision": 0.9796,
+    "recall": 1.0,
+    "f1": 0.9897,
+    "categories": {
+      "completed": {
+        "tp": 0,
+        "tn": 12,
+        "fp": 0,
+        "fn": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "control": {
+        "tp": 0,
+        "tn": 12,
+        "fp": 0,
+        "fn": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "negative": {
+        "tp": 12,
+        "tn": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "pending": {
+        "tp": 12,
+        "tn": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "partial": {
+        "tp": 12,
+        "tn": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "context": {
+        "tp": 12,
+        "tn": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "paraphrase": {
+        "tp": 0,
+        "tn": 11,
+        "fp": 1,
+        "fn": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      }
+    },
+    "errors": [
+      "t04-paraphrase"
+    ]
+  }
+}

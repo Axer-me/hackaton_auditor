@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 
 from app.auditor.complex_tables import compact, money_value, row_location, table_views
-from app.auditor.customer import blocks, emit, source, written_dates
+from app.auditor.customer import blocks, emit, month, source, written_dates
 
 DATE = r'\d{1,2}\.\d{1,2}\.\d{2,4}'
 KINDS = {
@@ -286,9 +286,35 @@ def _add(findings,kind,title,explanation,locations,severity='warning'):
     }.get(kind,kind)
 
 
-def check_financial_documents(doc,findings):
+def _payment_service_month(text, year):
+    """Return the service month stated in an explicit payment purpose, if unique."""
+    for line in text.splitlines():
+        if not re.search(r'оплата\s+по\s+сч.*за\s+оказание\s+услуг', line, re.I):
+            continue
+        values = {month(f'{match[1]} {year}') for match in re.finditer(r'\bза\s+([а-яё]{3,12})\b', line, re.I)}
+        values.discard(None)
+        if len(values) == 1:
+            return values.pop(), line
+    return None
+
+
+def check_financial_documents(doc,findings,period=None):
     rows,views=financial_rows(doc)
     primaries=primary_documents(doc,views)
+    for primary in primaries:
+        if primary.ref.kind!='certificate':
+            continue
+        title=re.search(r'\bпо\s+заявк[аеийу]\s*№\s*([\w/-]*\d[\w/-]*)',primary.text[:350],re.I)
+        if not title:
+            continue
+        refs=list(re.finditer(r'\bзаявк[аеийу]\s*№\s*([\w/-]*\d[\w/-]*)',primary.text[:1500],re.I))
+        conflicting=next((ref for ref in refs if number_key(ref[1])!=number_key(title[1])),None)
+        if conflicting:
+            lines=primary.text.splitlines()
+            detail=next((line for line in lines if conflicting[0] in line),conflicting[0])
+            emit(findings,'customer_internal_reference','Номера заявок внутри справки различаются',
+                 f'В заголовке бухгалтерской справки указана заявка №{title[1]}, в тексте — №{conflicting[1]}. Сверьте, к какой заявке относится расчёт.',
+                 [primary.location,source(primary.location,detail)],'warning')
     seen=set()
     links=[]
     by_primary={}
@@ -320,6 +346,18 @@ def check_financial_documents(doc,findings):
         links.append({'row':row.code,'name':row.name,'location':row.location,
                       'references':len(row.references),'matched':len(matched),
                       'primary_pages':sorted({n for p in matched for n in p.pages})})
+        if period and (period[0].year,period[0].month)==(period[1].year,period[1].month):
+            expected=(period[1].year,period[1].month)
+            current_invoice=any(p.ref.kind in {'invoice','vat_invoice'} and p.ref.date
+                                and tuple(map(int,p.ref.date.split('-')[:2]))==expected for p in matched)
+            payments=[p for p in matched if p.ref.kind=='payment']
+            purposes=[(p,_payment_service_month(p.text,expected[0])) for p in payments]
+            if current_invoice and purposes and all(purpose is not None for _,purpose in purposes):
+                if all(purpose[0]!=expected for _,purpose in purposes):
+                    months=', '.join(sorted({f'{purpose[0][1]:02d}.{purpose[0][0]}' for _,purpose in purposes}))
+                    emit(findings,'customer_payment_period','Назначение платежа относится к другому периоду',
+                         f'В строке есть счёт за отчётный месяц, но связанные платежи называют период услуги {months}. Проверьте, есть ли платёж за текущий период.',
+                         [period[2],row.location,*[source(p.location,purpose[1]) for p,purpose in purposes]],'warning')
         indicated=re.fullmatch(r'\s*(\d+)\s*(?:[-–]\s*(\d+))?\s*',row.pages)
         if indicated and matched:
             lo=int(indicated[1]);hi=int(indicated[2] or indicated[1])

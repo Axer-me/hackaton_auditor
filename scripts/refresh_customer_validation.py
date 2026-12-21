@@ -15,6 +15,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from app.auditor.pipeline import run_audit  # noqa: E402
+from app.auditor.semantic import SemanticIndex  # noqa: E402
+from app.auditor.gray_zone import GrayZone  # noqa: E402
 
 
 def main() -> None:
@@ -42,7 +44,8 @@ def main() -> None:
                 raise SystemExit(f"Нет файлов в {contract.name} / {version}")
             label = f"{contract.name} / {version}"
             started = monotonic()
-            result = run_audit([agreement, *files])
+            # Keep the published customer comparison independent of local model caches.
+            result = run_audit([agreement, *files], semantic=SemanticIndex(), gray=GrayZone())
             entry = {
                 "package": label,
                 "seconds": round(monotonic() - started, 2),

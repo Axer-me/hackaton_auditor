@@ -59,6 +59,21 @@ def test_semantic_similarity_does_not_override_negation():
     assert review.status == "NOT_FULFILLED"
 
 
+@pytest.mark.parametrize("fragment", [
+    DEMAND + " переданы только за первый квартал из четырех.",
+    DEMAND + " переданы, кроме инструкции администратора.",
+    DEMAND + " переданы без сведений о настройке.",
+])
+def test_explicit_exclusions_mean_partial_result(fragment):
+    _, review = verify(DEMAND, "T-06", [evidence(fragment)])
+    assert review.status == "PARTIAL"
+
+
+def test_discourse_phrase_does_not_mean_partial_result():
+    _, review = verify(DEMAND, "T-06", [evidence("Кроме того, " + DEMAND + " переданы без замечаний.")])
+    assert review is None
+
+
 def test_conflicting_fragments_keep_both_sources():
     items = [evidence(DEMAND + " переданы."), evidence(DEMAND + " не переданы.")]
     for order in (items, items[::-1]):

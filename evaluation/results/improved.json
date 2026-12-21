@@ -88,13 +88,13 @@
   },
   "test": {
     "size": 84,
-    "tp": 45,
+    "tp": 48,
     "tn": 24,
     "fp": 12,
-    "fn": 3,
-    "precision": 0.7895,
-    "recall": 0.9375,
-    "f1": 0.8571,
+    "fn": 0,
+    "precision": 0.8,
+    "recall": 1.0,
+    "f1": 0.8889,
     "categories": {
       "completed": {
         "tp": 0,
@@ -133,13 +133,13 @@
         "f1": 1.0
       },
       "partial": {
-        "tp": 9,
+        "tp": 12,
         "tn": 0,
         "fp": 0,
-        "fn": 3,
+        "fn": 0,
         "precision": 1.0,
-        "recall": 0.75,
-        "f1": 0.8571
+        "recall": 1.0,
+        "f1": 1.0
       },
       "context": {
         "tp": 12,
@@ -161,18 +161,15 @@
       }
     },
     "errors": [
-      "t01-partial",
       "t01-paraphrase",
       "t02-paraphrase",
       "t03-paraphrase",
       "t04-paraphrase",
       "t05-paraphrase",
       "t06-paraphrase",
-      "t07-partial",
       "t07-paraphrase",
       "t08-paraphrase",
       "t09-paraphrase",
-      "t10-partial",
       "t10-paraphrase",
       "t11-paraphrase",
       "t12-paraphrase"
