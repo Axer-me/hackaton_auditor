@@ -7,6 +7,7 @@
     "limitations": []
   },
   "financial_checks": [],
+  "requirement_assessments": [],
   "summary": {
     "documents": 10,
     "tasks": 7,
@@ -890,6 +891,7 @@
           "excerpt": "5. Выгрузка XLSX должна содержать поля: код склада, номенклатура, остаток, расхождение."
         },
         {
+          "page": null,
           "document": "04_otchet.docx",
           "role": "report",
           "role_label": "Отчёт",
@@ -924,6 +926,7 @@
           "excerpt": "1. Матрица ролей пользователей с разграничением прав на просмотр и выгрузку."
         },
         {
+          "page": null,
           "document": "04_otchet.docx",
           "role": "report",
           "role_label": "Отчёт",
@@ -958,6 +961,7 @@
           "excerpt": "T-06 · Подготовка эксплуатационной документации · Документация · 30.04.2024 · Руководство пользователя и инструкция администратора"
         },
         {
+          "page": null,
           "document": "04_otchet.docx",
           "role": "report",
           "role_label": "Отчёт",

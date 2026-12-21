@@ -137,7 +137,26 @@ function renderCoverage() {
   const count = (value) => Number.isInteger(value) && value >= 0 ? value : "неизвестно";
   const limitations = Array.isArray(coverage.limitations) ? coverage.limitations : [];
   host.innerHTML = `<section class="panel"><h2>Охват проверки</h2><p>Страниц всего: ${esc(count(coverage.pages_total))}. Прочитано: ${esc(count(coverage.pages_read))}. Не прочитано: ${esc(count(coverage.pages_unread))}.</p>${limitations.length ? `<ul>${limitations.map((item) => `<li>${esc(item)}</li>`).join("")}</ul>` : ""}<p class="hint">Отсутствие замечаний не подтверждает правильность комплекта. Непрочитанные страницы и ограничения требуют ручной проверки. Ссылки на загруженные PDF открывают локальную копию в браузере и действуют до обновления страницы или замены отчёта.</p></section>`;
+  host.insertAdjacentHTML("beforeend", renderAssessments());
   host.insertAdjacentHTML("beforeend", renderFinancialLinks());
+}
+
+function renderAssessments() {
+  const rows = state.report.requirement_assessments || [];
+  if (!rows.length) return "";
+  return `<section class="panel">
+    <h2>Выполнение ТЗ и риски результата</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Требование</th><th>По ТЗ</th><th>Пригодность результата</th></tr></thead>
+      <tbody>${rows.map((row) => `<tr>
+        <td>${esc(row.requirement)}
+          <details><summary>Основание</summary>${row.locations.map(quote).join("")}</details>
+        </td>
+        <td><strong>${esc(row.status_label)}</strong><br>${esc(row.compliance_reason)}</td>
+        <td><strong>${esc(row.risk_label)}</strong><br>${esc(row.risk_reason)}</td>
+      </tr>`).join("")}</tbody>
+    </table></div>
+  </section>`;
 }
 
 function renderFinancialLinks() {

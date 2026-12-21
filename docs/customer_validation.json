@@ -1,13 +1,13 @@
 [
   {
     "package": "Договор 1 / С ошибками",
-    "seconds": 14.0,
+    "seconds": 16.76,
     "summary": {
       "documents": 5,
       "tasks": 0,
-      "findings": 18,
+      "findings": 20,
       "critical": 6,
-      "warning": 11,
+      "warning": 13,
       "info": 1,
       "amount_gap": 160900.0
     },
@@ -39,6 +39,8 @@
       "primary_pages",
       "primary_pages",
       "primary_reference",
+      "requirement_gap",
+      "requirement_gap",
       "customer_time"
     ],
     "financial": [
@@ -192,6 +194,26 @@
         ]
       },
       {
+        "type": "requirement_gap",
+        "severity": "warning",
+        "pages": [
+          19,
+          2,
+          2
+        ],
+        "requirement_status": "INSUFFICIENT_EVIDENCE"
+      },
+      {
+        "type": "requirement_gap",
+        "severity": "warning",
+        "pages": [
+          20,
+          2,
+          2
+        ],
+        "requirement_status": "INSUFFICIENT_EVIDENCE"
+      },
+      {
         "type": "customer_time",
         "severity": "info",
         "pages": [
@@ -202,7 +224,7 @@
   },
   {
     "package": "Договор 1 / Принятый",
-    "seconds": 11.6,
+    "seconds": 15.06,
     "summary": {
       "documents": 5,
       "tasks": 0,
@@ -235,7 +257,7 @@
   },
   {
     "package": "Договор 2 / С ошибками",
-    "seconds": 10.0,
+    "seconds": 12.77,
     "summary": {
       "documents": 4,
       "tasks": 0,
@@ -322,7 +344,7 @@
   },
   {
     "package": "Договор 2 / Принятый",
-    "seconds": 10.3,
+    "seconds": 13.27,
     "summary": {
       "documents": 5,
       "tasks": 0,
@@ -365,7 +387,7 @@
   },
   {
     "package": "Договор 3 / С ошибками",
-    "seconds": 13.8,
+    "seconds": 16.72,
     "summary": {
       "documents": 4,
       "tasks": 0,
@@ -458,7 +480,7 @@
   },
   {
     "package": "Договор 3 / Принятый",
-    "seconds": 15.1,
+    "seconds": 17.78,
     "summary": {
       "documents": 4,
       "tasks": 0,
