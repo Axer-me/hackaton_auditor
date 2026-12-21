@@ -1,0 +1,1895 @@
+{
+  "title": "Синтетический демонстрационный комплект",
+  "coverage": {
+    "pages_total": 5,
+    "pages_read": 5,
+    "pages_unread": 0,
+    "limitations": []
+  },
+  "financial_checks": [],
+  "summary": {
+    "documents": 10,
+    "tasks": 7,
+    "findings": 25,
+    "critical": 12,
+    "warning": 13,
+    "info": 0,
+    "amount_gap": 11000.0
+  },
+  "findings": [
+    {
+      "type": "arithmetic",
+      "type_label": "Расчёт строки",
+      "severity": "critical",
+      "severity_label": "Критично",
+      "confidence": 0.98,
+      "title": "T-02: 12 ч × 2 000 ₽ ≠ 30 000 ₽",
+      "explanation": "Ожидаемая стоимость 12 × 2 000 ₽ = 24 000 ₽. В документе указано 30 000 ₽. Разница 6 000 ₽. Ставка взята из строки.",
+      "recommendation": "Пересчитайте строку и проверьте, не подставлена ли стоимость из другой позиции.",
+      "item_id": "T-02",
+      "amount_gap": 6000.0,
+      "locations": [
+        {
+          "page": null,
+          "document": "02_kalkulyatsiya.xlsx",
+          "role": "calculation",
+          "role_label": "Калькуляция",
+          "label": "лист «Калькуляция», строка 6",
+          "excerpt": "T-02 · Проектирование интеграции с учётной системой · Проектирование · 29.03.2024 · 12 · 2000 · 30000"
+        }
+      ],
+      "lexical_score": null,
+      "semantic_score": null,
+      "judgment": null,
+      "quotes": [],
+      "id": "f-01"
+    },
+    {
+      "type": "arithmetic",
+      "type_label": "Расчёт строки",
+      "severity": "critical",
+      "severity_label": "Критично",
+      "confidence": 0.98,
+      "title": "T-04: 5 ч × 2 000 ₽ ≠ 15 000 ₽",
+      "explanation": "Ожидаемая стоимость 5 × 2 000 ₽ = 10 000 ₽. В документе указано 15 000 ₽. Разница 5 000 ₽. Ставка взята из строки.",
+      "recommendation": "Пересчитайте строку и проверьте, не подставлена ли стоимость из другой позиции.",
+      "item_id": "T-04",
+      "amount_gap": 5000.0,
+      "locations": [
+        {
+          "page": null,
+          "document": "02_kalkulyatsiya.xlsx",
+          "role": "calculation",
+          "role_label": "Калькуляция",
+          "label": "лист «Калькуляция», строка 8",
+          "excerpt": "T-04 · Нагрузочное тестирование обмена данными · Тестирование · 26.04.2024 · 5 · 2000 · 15000"
+        }
+      ],
+      "lexical_score": null,
+      "semantic_score": null,
+      "judgment": null,
+      "quotes": [],
+      "id": "f-02"
+    },
+    {
+      "type": "cost_mismatch",
+      "type_label": "Стоимость",
+      "severity": "critical",
+      "severity_label": "Критично",
+      "confidence": 0.9,
+      "title": "T-02: в калькуляции 30 000 ₽, в отчёте 24 000 ₽",
+      "explanation": "При одинаковой трудоёмкости (12 ч) калькуляция указывает 30 000 ₽, отчёт — 24 000 ₽.",
+      "recommendation": "Оставьте одну сумму. Если ошибка в калькуляции, поправьте и итог документа.",
+      "item_id": "T-02",
+      "amount_gap": 6000.0,
+      "locations": [
+        {
+          "page": null,
+          "document": "02_kalkulyatsiya.xlsx",
+          "role": "calculation",
+          "role_label": "Калькуляция",
+          "label": "лист «Калькуляция», строка 6",
+          "excerpt": "T-02 · Проектирование интеграции с учётной системой · Проектирование · 29.03.2024 · 12 · 2000 · 30000"
+        },
+        {
+          "page": null,
+          "document": "04_otchet.docx",
+          "role": "report",
+          "role_label": "Отчёт",
+          "label": "таблица 1, строка 3",
+          "excerpt": "T-02 · Подключение склада к учётной системе заказчика · Проектирование · 29.03.2024 · 12 · 2 000 · 24 000"
+        }
+      ],
+      "lexical_score": null,
+      "semantic_score": null,
+      "judgment": null,
+      "quotes": [],
+      "id": "f-03"
+    },
+    {
+      "type": "cost_mismatch",
+      "type_label": "Стоимость",
+      "severity": "critical",
+      "severity_label": "Критично",
+      "confidence": 0.9,
+      "title": "T-04: в калькуляции 15 000 ₽, в отчёте 10 000 ₽",
+      "explanation": "При одинаковой трудоёмкости (5 ч) калькуляция указывает 15 000 ₽, отчёт — 10 000 ₽.",
+      "recommendation": "Оставьте одну сумму. Если ошибка в калькуляции, поправьте и итог документа.",
+      "item_id": "T-04",
+      "amount_gap": 5000.0,
+      "locations": [
+        {
+          "page": null,
+          "document": "02_kalkulyatsiya.xlsx",
+          "role": "calculation",
+          "role_label": "Калькуляция",
+          "label": "лист «Калькуляция», строка 8",
+          "excerpt": "T-04 · Нагрузочное тестирование обмена данными · Тестирование · 26.04.2024 · 5 · 2000 · 15000"
+        },
+        {
+          "page": null,
+          "document": "04_otchet.docx",
+          "role": "report",
+          "role_label": "Отчёт",
+          "label": "таблица 1, строка 5",
+          "excerpt": "T-04 · Нагрузочное тестирование обмена данными · Тестирование · 26.04.2024 · 5 · 2 000 · 10 000"
+        }
+      ],
+      "lexical_score": null,
+      "semantic_score": null,
+      "judgment": null,
+      "quotes": [],
+      "id": "f-04"
+    },
+    {
+      "type": "duplicate_item",
+      "type_label": "Повтор позиции",
+      "severity": "critical",
+      "severity_label": "Критично",
+      "confidence": 0.97,
+      "title": "T-04 повторяется в 04_otchet.docx: 2 строки",
+      "explanation": "Одинаковый код в одном документе учтён несколько раз. Если строки попадут в итог, работа будет оплачена повторно.",
+      "recommendation": "Оставьте одну строку или объясните, почему повтор — это отдельный объём.",
+      "item_id": "T-04",
+      "amount_gap": null,
+      "locations": [
+        {
+          "page": null,
+          "document": "04_otchet.docx",
+          "role": "report",
+          "role_label": "Отчёт",
+          "label": "таблица 1, строка 5",
+          "excerpt": "T-04 · Нагрузочное тестирование обмена данными · Тестирование · 26.04.2024 · 5 · 2 000 · 10 000"
+        },
+        {
+          "page": null,
+          "document": "04_otchet.docx",
+          "role": "report",
+          "role_label": "Отчёт",
+          "label": "таблица 1, строка 6",
+          "excerpt": "T-04 · Нагрузочное тестирование обмена данными · Тестирование · 26.04.2024 · 5 · 2 000 · 10 000"
+        }
+      ],
+      "lexical_score": null,
+      "semantic_score": null,
+      "judgment": null,
+      "quotes": [],
+      "id": "f-05"
+    },
+    {
+      "type": "duplicate_proof",
+      "type_label": "Повтор подтверждения",
+      "severity": "critical",
+      "severity_label": "Критично",
+      "confidence": 0.97,
+      "title": "receipt_train.pdf приложен к нескольким расходам",
+      "explanation": "Один и тот же файл указан у строк: «Командировка в Казань, проезд», «Проезд на такси до площадки заказчика».",
+      "recommendation": "Для каждого расхода нужен свой документ, даже если суммы совпали.",
+      "item_id": null,
+      "amount_gap": null,
+      "locations": [
+        {
+          "page": null,
+          "document": "05_rashody.xlsx",
+          "role": "expenses",
+          "role_label": "Расходы",
+          "label": "лист «Расходы», строка 4",
+          "excerpt": "1 · Командировка в Казань, проезд · 8450 · receipt_train.pdf"
+        },
+        {
+          "page": null,
+          "document": "05_rashody.xlsx",
+          "role": "expenses",
+          "role_label": "Расходы",
+          "label": "лист «Расходы», строка 8",
+          "excerpt": "5 · Проезд на такси до площадки заказчика · 8450 · receipt_train.pdf"
+        },
+        {
+          "page": 1,
+          "document": "receipt_train.pdf",
+          "role": "evidence",
+          "role_label": "Подтверждение",
+          "label": "страница 1, файл",
+          "excerpt": "Квитанция электронного билета Перевозчик: Северная пассажирская компания Маршрут: Москва — Казань Дата поездки: 11.03.2024 Плательщик: ООО «Контур Аналитика» Итого к оплате: 8 450,00 руб."
+        }
+      ],
+      "lexical_score": null,
+      "semantic_score": null,
+      "judgment": null,
+      "quotes": [],
+      "id": "f-06"
+    },
+    {
+      "type": "expense_amount_mismatch",
+      "type_label": "Сумма расхода",
+      "severity": "critical",
+      "severity_label": "Критично",
+      "confidence": 0.95,
+      "title": "«Представительские расходы»: в таблице 15 000 ₽, в документе 9 000 ₽",
+      "explanation": "Подтверждение receipt_rep.pdf содержит сумму 9 000 ₽, строка расходов — 15 000 ₽.",
+      "recommendation": "Исправьте сумму в таблице или приложите документ на фактическую сумму.",
+      "item_id": null,
+      "amount_gap": 6000.0,
+      "locations": [
+        {
+          "page": null,
+          "document": "05_rashody.xlsx",
+          "role": "expenses",
+          "role_label": "Расходы",
+          "label": "лист «Расходы», строка 9",
+          "excerpt": "6 · Представительские расходы · 15000 · receipt_rep.pdf"
+        },
+        {
+          "page": 1,
+          "document": "receipt_rep.pdf",
+          "role": "evidence",
+          "role_label": "Подтверждение",
+          "label": "страница 1, файл",
+          "excerpt": "Счёт Назначение: деловой ужин Дата: 12.03.2024 Плательщик: ООО «Контур Аналитика» Итого к оплате: 9 000,00 руб."
+        }
+      ],
+      "lexical_score": null,
+      "semantic_score": null,
+      "judgment": null,
+      "quotes": [],
+      "id": "f-07"
+    },
+    {
+      "type": "expense_without_proof",
+      "type_label": "Расход без подтверждения",
+      "severity": "critical",
+      "severity_label": "Критично",
+      "confidence": 0.96,
+      "title": "«Лицензия на тестовый контур» без подтверждающего документа",
+      "explanation": "Сумма 18 000 ₽. Поле подтверждения пустое.",
+      "recommendation": "Приложите чек, квитанцию или выписку именно к этой строке.",
+      "item_id": null,
+      "amount_gap": null,
+      "locations": [
+        {
+          "page": null,
+          "document": "05_rashody.xlsx",
+          "role": "expenses",
+          "role_label": "Расходы",
+          "label": "лист «Расходы», строка 6",
+          "excerpt": "3 · Лицензия на тестовый контур · 18000"
+        }
+      ],
+      "lexical_score": null,
+      "semantic_score": null,
+      "judgment": null,
+      "quotes": [],
+      "id": "f-08"
+    },
+    {
+      "type": "identifier_mismatch",
+      "type_label": "Реквизиты",
+      "severity": "critical",
+      "severity_label": "Критично",
+      "confidence": 0.94,
+      "title": "Номера договоров в комплекте различаются",
+      "explanation": "В одном комплекте должны быть одни и те же реквизиты. Сейчас номер договора указан так: 01_zayavka.docx, 02_kalkulyatsiya.xlsx, 03_postanovka.docx: № Д-44/2024; 04_otchet.docx: № Д-45/2024.",
+      "recommendation": "Проверьте, не перепутан ли комплект и не остался ли номер из другого договора.",
+      "item_id": null,
+      "amount_gap": null,
+      "locations": [
+        {
+          "page": null,
+          "document": "01_zayavka.docx",
+          "role": "application",
+          "role_label": "Заявка",
+          "label": "фрагмент 3",
+          "excerpt": "к договору № Д-44/2024 от 20.02.2024"
+        },
+        {
+          "page": null,
+          "document": "02_kalkulyatsiya.xlsx",
+          "role": "calculation",
+          "role_label": "Калькуляция",
+          "label": "фрагмент 2",
+          "excerpt": "Заявка № З-2024-118. Договор № Д-44/2024. Заказчик: АО «Северная логистика». Подрядчик: ООО «Контур Аналитика»."
+        },
+        {
+          "page": null,
+          "document": "03_postanovka.docx",
+          "role": "specification",
+          "role_label": "Постановка задач",
+          "label": "фрагмент 3",
+          "excerpt": "К договору № Д-44/2024"
+        },
+        {
+          "page": null,
+          "document": "04_otchet.docx",
+          "role": "report",
+          "role_label": "Отчёт",
+          "label": "фрагмент 4",
+          "excerpt": "Договор № Д-45/2024"
+        }
+      ],
+      "lexical_score": null,
+      "semantic_score": null,
+      "judgment": null,
+      "quotes": [],
+      "field": "contract_number",
+      "id": "f-09"
+    },
+    {
+      "type": "identifier_mismatch",
+      "type_label": "Реквизиты",
+      "severity": "critical",
+      "severity_label": "Критично",
+      "confidence": 0.94,
+      "title": "Номера заявок в комплекте различаются",
+      "explanation": "В одном комплекте должны быть одни и те же реквизиты. Сейчас номер заявки указан так: 01_zayavka.docx, 02_kalkulyatsiya.xlsx, 03_postanovka.docx, 05_rashody.xlsx: № З-2024-118; 04_otchet.docx: № З-2024-181.",
+      "recommendation": "Проверьте, не перепутан ли комплект и не остался ли номер из другого договора.",
+      "item_id": null,
+      "amount_gap": null,
+      "locations": [
+        {
+          "page": null,
+          "document": "01_zayavka.docx",
+          "role": "application",
+          "role_label": "Заявка",
+          "label": "фрагмент 2",
+          "excerpt": "Заявка № З-2024-118"
+        },
+        {
+          "page": null,
+          "document": "02_kalkulyatsiya.xlsx",
+          "role": "calculation",
+          "role_label": "Калькуляция",
+          "label": "фрагмент 2",
+          "excerpt": "Заявка № З-2024-118. Договор № Д-44/2024. Заказчик: АО «Северная логистика». Подрядчик: ООО «Контур Аналитика»."
+        },
+        {
+          "page": null,
+          "document": "03_postanovka.docx",
+          "role": "specification",
+          "role_label": "Постановка задач",
+          "label": "фрагмент 2",
+          "excerpt": "По заявке № З-2024-118"
+        },
+        {
+          "page": null,
+          "document": "05_rashody.xlsx",
+          "role": "expenses",
+          "role_label": "Расходы",
+          "label": "фрагмент 1",
+          "excerpt": "Таблица расходов по заявке № З-2024-118"
+        },
+        {
+          "page": null,
+          "document": "04_otchet.docx",
+          "role": "report",
+          "role_label": "Отчёт",
+          "label": "фрагмент 3",
+          "excerpt": "Заявка № З-2024-181"
+        }
+      ],
+      "lexical_score": null,
+      "semantic_score": null,
+      "judgment": null,
+      "quotes": [],
+      "field": "application_number",
+      "id": "f-10"
+    },
+    {
+      "type": "missing_in_report",
+      "type_label": "Нет в отчёте",
+      "severity": "critical",
+      "severity_label": "Критично",
+      "confidence": 0.9,
+      "title": "T-05 есть в исходных документах и не найден в отчёте",
+      "explanation": "«Обучение ключевых пользователей» указана в документах: Заявка, Калькуляция, Постановка задач. В отчёте нет строки с тем же кодом или достаточно близким названием.",
+      "recommendation": "Проверьте, работа не выполнена, перенесена или описана под другим кодом.",
+      "item_id": "T-05",
+      "amount_gap": null,
+      "locations": [
+        {
+          "page": null,
+          "document": "01_zayavka.docx",
+          "role": "application",
+          "role_label": "Заявка",
+          "label": "таблица 1, строка 6",
+          "excerpt": "T-05 · Обучение ключевых пользователей · Обучение · 30.04.2024 · 16"
+        },
+        {
+          "page": null,
+          "document": "02_kalkulyatsiya.xlsx",
+          "role": "calculation",
+          "role_label": "Калькуляция",
+          "label": "лист «Калькуляция», строка 9",
+          "excerpt": "T-05 · Обучение ключевых пользователей · Обучение · 30.04.2024 · 16 · 2000 · 32000"
+        },
+        {
+          "page": null,
+          "document": "03_postanovka.docx",
+          "role": "specification",
+          "role_label": "Постановка задач",
+          "label": "таблица 1, строка 6",
+          "excerpt": "T-05 · Обучение ключевых пользователей · Обучение · 30.04.2024 · Лист ознакомления и сценарий обучения"
+        }
+      ],
+      "lexical_score": null,
+      "semantic_score": null,
+      "judgment": null,
+      "quotes": [],
+      "id": "f-11"
+    },
+    {
+      "type": "total_mismatch",
+      "type_label": "Итоговые суммы",
+      "severity": "critical",
+      "severity_label": "Критично",
+      "confidence": 0.95,
+      "title": "Итоговые суммы комплекта не сходятся",
+      "explanation": "Заявка (01_zayavka.docx): пересчёт часов × ставки 236 000 ₽; в документе указано 236 000 ₽. Калькуляция (02_kalkulyatsiya.xlsx): сумма указанных стоимостей 247 000 ₽; пересчёт часов × ставки 236 000 ₽; в документе указано 240 000 ₽. Отчёт (04_otchet.docx): сумма указанных стоимостей 232 000 ₽; пересчёт часов × ставки 232 000 ₽; в документе указано 232 000 ₽. Математически верная сумма позиций считается как часы × ставка. Совпадение итога с этой суммой и с суммой строк проверяется отдельно.",
+      "recommendation": "Сверьте итог с суммой строк и с пересчётом. Расхождения по отдельным строкам перечислены отдельными замечаниями.",
+      "item_id": null,
+      "amount_gap": 11000.0,
+      "locations": [
+        {
+          "page": null,
+          "document": "01_zayavka.docx",
+          "role": "application",
+          "role_label": "Заявка",
+          "label": "фрагмент 8",
+          "excerpt": "Итоговая стоимость заявки: 236 000 руб."
+        },
+        {
+          "page": null,
+          "document": "02_kalkulyatsiya.xlsx",
+          "role": "calculation",
+          "role_label": "Калькуляция",
+          "label": "лист «Калькуляция», строка 11",
+          "excerpt": "Итого · 118 · 240000"
+        },
+        {
+          "page": null,
+          "document": "04_otchet.docx",
+          "role": "report",
+          "role_label": "Отчёт",
+          "label": "таблица 1, строка 9",
+          "excerpt": "Итого · 232 000"
+        }
+      ],
+      "lexical_score": null,
+      "semantic_score": null,
+      "judgment": null,
+      "quotes": [],
+      "id": "f-12"
+    },
+    {
+      "type": "category_mismatch",
+      "type_label": "Категория",
+      "severity": "warning",
+      "severity_label": "Важно",
+      "confidence": 0.88,
+      "title": "T-01: категории работ не совпадают",
+      "explanation": "Заявка, Калькуляция, Постановка задач — «Аналитика»; Отчёт — «Разработка».",
+      "recommendation": "Категория влияет на то, как работу примут и из какого лимита её оплатят. Сверьте с постановкой.",
+      "item_id": "T-01",
+      "amount_gap": null,
+      "locations": [
+        {
+          "page": null,
+          "document": "01_zayavka.docx",
+          "role": "application",
+          "role_label": "Заявка",
+          "label": "таблица 1, строка 2",
+          "excerpt": "T-01 · Обследование процессов складского учёта · Аналитика · 15.03.2024 · 40"
+        },
+        {
+          "page": null,
+          "document": "04_otchet.docx",
+          "role": "report",
+          "role_label": "Отчёт",
+          "label": "таблица 1, строка 2",
+          "excerpt": "T-01 · Обследование процессов складского учёта · Разработка · 15.03.2024 · 36 · 2 000 · 72 000"
+        }
+      ],
+      "lexical_score": null,
+      "semantic_score": null,
+      "judgment": null,
+      "quotes": [],
+      "id": "f-13"
+    },
+    {
+      "type": "deadline_mismatch",
+      "type_label": "Срок задачи",
+      "severity": "warning",
+      "severity_label": "Важно",
+      "confidence": 0.9,
+      "title": "T-03: сроки задачи не совпадают",
+      "explanation": "Заявка — 19.04.2024; Постановка задач — 12.04.2024.",
+      "recommendation": "Сверьте срок с постановкой и заявкой. Если дата сдвинулась, нужен согласованный перенос.",
+      "item_id": "T-03",
+      "amount_gap": null,
+      "locations": [
+        {
+          "page": null,
+          "document": "01_zayavka.docx",
+          "role": "application",
+          "role_label": "Заявка",
+          "label": "таблица 1, строка 4",
+          "excerpt": "T-03 · Разработка отчётных форм и реестра расхождений · Разработка · 19.04.2024 · 25"
+        },
+        {
+          "page": null,
+          "document": "03_postanovka.docx",
+          "role": "specification",
+          "role_label": "Постановка задач",
+          "label": "таблица 1, строка 4",
+          "excerpt": "T-03 · Разработка отчётных форм и реестра расхождений · Разработка · 12.04.2024 · Отчётные формы и реестр расхождений в формате XLSX"
+        }
+      ],
+      "lexical_score": null,
+      "semantic_score": null,
+      "judgment": null,
+      "quotes": [],
+      "id": "f-14"
+    },
+    {
+      "type": "expense_not_in_calculation",
+      "type_label": "Статья вне калькуляции",
+      "severity": "warning",
+      "severity_label": "Важно",
+      "confidence": 0.8,
+      "title": "Статья «Лицензия на тестовый контур» не найдена в калькуляции",
+      "explanation": "Название расхода не сопоставилось ни с одной согласованной статьёй возмещаемых расходов.",
+      "recommendation": "Либо отнесите расход к согласованной статье, либо согласуйте новую.",
+      "item_id": null,
+      "amount_gap": null,
+      "locations": [
+        {
+          "page": null,
+          "document": "05_rashody.xlsx",
+          "role": "expenses",
+          "role_label": "Расходы",
+          "label": "лист «Расходы», строка 6",
+          "excerpt": "3 · Лицензия на тестовый контур · 18000"
+        },
+        {
+          "page": null,
+          "document": "02_kalkulyatsiya.xlsx",
+          "role": "calculation",
+          "role_label": "Калькуляция",
+          "label": "лист «Возмещаемые», строка 3",
+          "excerpt": "Проезд в командировке · 15000"
+        },
+        {
+          "page": null,
+          "document": "02_kalkulyatsiya.xlsx",
+          "role": "calculation",
+          "role_label": "Калькуляция",
+          "label": "лист «Возмещаемые», строка 4",
+          "excerpt": "Проживание в командировке · 15000"
+        },
+        {
+          "page": null,
+          "document": "02_kalkulyatsiya.xlsx",
+          "role": "calculation",
+          "role_label": "Калькуляция",
+          "label": "лист «Возмещаемые», строка 5",
+          "excerpt": "Канцтовары и раздаточные материалы · 5000"
+        }
+      ],
+      "lexical_score": null,
+      "semantic_score": null,
+      "judgment": null,
+      "quotes": [],
+      "id": "f-15"
+    },
+    {
+      "type": "expense_not_in_calculation",
+      "type_label": "Статья вне калькуляции",
+      "severity": "warning",
+      "severity_label": "Важно",
+      "confidence": 0.8,
+      "title": "Статья «Представительские расходы» не найдена в калькуляции",
+      "explanation": "Название расхода не сопоставилось ни с одной согласованной статьёй возмещаемых расходов.",
+      "recommendation": "Либо отнесите расход к согласованной статье, либо согласуйте новую.",
+      "item_id": null,
+      "amount_gap": null,
+      "locations": [
+        {
+          "page": null,
+          "document": "05_rashody.xlsx",
+          "role": "expenses",
+          "role_label": "Расходы",
+          "label": "лист «Расходы», строка 9",
+          "excerpt": "6 · Представительские расходы · 15000 · receipt_rep.pdf"
+        },
+        {
+          "page": null,
+          "document": "02_kalkulyatsiya.xlsx",
+          "role": "calculation",
+          "role_label": "Калькуляция",
+          "label": "лист «Возмещаемые», строка 3",
+          "excerpt": "Проезд в командировке · 15000"
+        },
+        {
+          "page": null,
+          "document": "02_kalkulyatsiya.xlsx",
+          "role": "calculation",
+          "role_label": "Калькуляция",
+          "label": "лист «Возмещаемые», строка 4",
+          "excerpt": "Проживание в командировке · 15000"
+        },
+        {
+          "page": null,
+          "document": "02_kalkulyatsiya.xlsx",
+          "role": "calculation",
+          "role_label": "Калькуляция",
+          "label": "лист «Возмещаемые», строка 5",
+          "excerpt": "Канцтовары и раздаточные материалы · 5000"
+        }
+      ],
+      "lexical_score": null,
+      "semantic_score": null,
+      "judgment": null,
+      "quotes": [],
+      "id": "f-16"
+    },
+    {
+      "type": "extra_in_report",
+      "type_label": "Лишняя работа",
+      "severity": "warning",
+      "severity_label": "Важно",
+      "confidence": 0.86,
+      "title": "T-07 есть в отчёте и отсутствует в заявке, калькуляции и постановке",
+      "explanation": "«Настройка резервного копирования базы склада» не с чем сопоставить в исходных документах. Это может быть дополнительная работа или строка не из этого комплекта.",
+      "recommendation": "Нужно письменное основание: доп. соглашение, отдельная заявка или согласие заказчика.",
+      "item_id": "T-07",
+      "amount_gap": null,
+      "locations": [
+        {
+          "page": null,
+          "document": "04_otchet.docx",
+          "role": "report",
+          "role_label": "Отчёт",
+          "label": "таблица 1, строка 8",
+          "excerpt": "T-07 · Настройка резервного копирования базы склада · Сопровождение · 15.05.2024 · 8 · 2 000 · 16 000"
+        }
+      ],
+      "lexical_score": null,
+      "semantic_score": null,
+      "judgment": null,
+      "quotes": [],
+      "id": "f-17"
+    },
+    {
+      "type": "hours_mismatch",
+      "type_label": "Трудоёмкость",
+      "severity": "warning",
+      "severity_label": "Важно",
+      "confidence": 0.93,
+      "title": "T-01: трудоёмкость различается",
+      "explanation": "36 ч — Отчёт 04_otchet.docx. 40 ч — Заявка 01_zayavka.docx, Калькуляция 02_kalkulyatsiya.xlsx. Связанные стоимости: Калькуляция 80 000 ₽; Отчёт 72 000 ₽.",
+      "recommendation": "Сверьте часы с заявкой. Если объём вырос, к отчёту нужно основание на изменение.",
+      "item_id": "T-01",
+      "amount_gap": 8000.0,
+      "locations": [
+        {
+          "page": null,
+          "document": "04_otchet.docx",
+          "role": "report",
+          "role_label": "Отчёт",
+          "label": "таблица 1, строка 2",
+          "excerpt": "T-01 · Обследование процессов складского учёта · Разработка · 15.03.2024 · 36 · 2 000 · 72 000"
+        },
+        {
+          "page": null,
+          "document": "01_zayavka.docx",
+          "role": "application",
+          "role_label": "Заявка",
+          "label": "таблица 1, строка 2",
+          "excerpt": "T-01 · Обследование процессов складского учёта · Аналитика · 15.03.2024 · 40"
+        }
+      ],
+      "lexical_score": null,
+      "semantic_score": null,
+      "judgment": null,
+      "quotes": [],
+      "id": "f-18"
+    },
+    {
+      "type": "hours_mismatch",
+      "type_label": "Трудоёмкость",
+      "severity": "warning",
+      "severity_label": "Важно",
+      "confidence": 0.93,
+      "title": "T-03: трудоёмкость различается",
+      "explanation": "25 ч — Заявка 01_zayavka.docx, Калькуляция 02_kalkulyatsiya.xlsx. 30 ч — Отчёт 04_otchet.docx. Связанные стоимости: Калькуляция 50 000 ₽; Отчёт 60 000 ₽.",
+      "recommendation": "Сверьте часы с заявкой. Если объём вырос, к отчёту нужно основание на изменение.",
+      "item_id": "T-03",
+      "amount_gap": 10000.0,
+      "locations": [
+        {
+          "page": null,
+          "document": "01_zayavka.docx",
+          "role": "application",
+          "role_label": "Заявка",
+          "label": "таблица 1, строка 4",
+          "excerpt": "T-03 · Разработка отчётных форм и реестра расхождений · Разработка · 19.04.2024 · 25"
+        },
+        {
+          "page": null,
+          "document": "04_otchet.docx",
+          "role": "report",
+          "role_label": "Отчёт",
+          "label": "таблица 1, строка 4",
+          "excerpt": "T-03 · Разработка отчётных форм и реестра расхождений · Разработка · 19.04.2024 · 30 · 2 000 · 60 000"
+        }
+      ],
+      "lexical_score": null,
+      "semantic_score": null,
+      "judgment": null,
+      "quotes": [],
+      "id": "f-19"
+    },
+    {
+      "type": "name_mismatch",
+      "type_label": "Наименование",
+      "severity": "warning",
+      "severity_label": "Важно",
+      "confidence": 0.8,
+      "title": "T-02: формулировки разошлись",
+      "explanation": "Код совпадает, а названия заметно различаются (близость слов 53 из 100). Заявка: «Проектирование интеграции с учётной системой». Отчёт: «Подключение склада к учётной системе заказчика». Смысловая близость 88 из 100. Она не отменяет это замечание.",
+      "recommendation": "Убедитесь, что это одна и та же работа, а не чужой код, скопированный в строку.",
+      "item_id": "T-02",
+      "amount_gap": null,
+      "locations": [
+        {
+          "page": null,
+          "document": "01_zayavka.docx",
+          "role": "application",
+          "role_label": "Заявка",
+          "label": "таблица 1, строка 3",
+          "excerpt": "T-02 · Проектирование интеграции с учётной системой · Проектирование · 29.03.2024 · 12"
+        },
+        {
+          "page": null,
+          "document": "04_otchet.docx",
+          "role": "report",
+          "role_label": "Отчёт",
+          "label": "таблица 1, строка 3",
+          "excerpt": "T-02 · Подключение склада к учётной системе заказчика · Проектирование · 29.03.2024 · 12 · 2 000 · 24 000"
+        }
+      ],
+      "lexical_score": 53.33,
+      "semantic_score": 88.45,
+      "judgment": null,
+      "quotes": [],
+      "id": "f-20"
+    },
+    {
+      "type": "near_duplicate_image",
+      "type_label": "Похожие изображения",
+      "severity": "warning",
+      "severity_label": "Важно",
+      "confidence": 0.76,
+      "title": "В комплекте два почти одинаковых изображения",
+      "explanation": "receipt_shop.png и receipt_shop_recolor.png близки визуально (расстояние перцептивного хеша 11 из 64). Так бывает при обрезке, смене яркости или повторной вставке того же снимка. Это не вывод о подделке.",
+      "recommendation": "Откройте оба файла рядом и решите, не приложено ли одно подтверждение дважды.",
+      "item_id": null,
+      "amount_gap": null,
+      "locations": [
+        {
+          "page": 1,
+          "document": "receipt_shop.png",
+          "role": "evidence",
+          "role_label": "Подтверждение",
+          "label": "страница 1, файл",
+          "excerpt": "Кассовый чек Магазин «Канцлайн» г. Москва, ул. Складская, 7 дата: 02.04.2024 13:40 Бумага А4 1 200,00 Папки-регистраторы 740,00 ручки 360,00 Итого: 2 300,00 руб. Покупатель: ООО «Контур Аналитика» опл."
+        },
+        {
+          "page": 1,
+          "document": "receipt_shop_recolor.png",
+          "role": "evidence",
+          "role_label": "Подтверждение",
+          "label": "страница 1, файл",
+          "excerpt": "Кассовый чек Магазин «Канцлайн» г. Москва, ул. Складская, 7 дата: 02.04.2024 13:40 Бумага А4 1 200,00 Папки-регистраторы 740,00 ручки 360,00 Итого: 2 300,00 руб. Покупатель: 000 «Контур Аналитика» опл."
+        }
+      ],
+      "lexical_score": null,
+      "semantic_score": null,
+      "judgment": null,
+      "quotes": [],
+      "id": "f-21"
+    },
+    {
+      "type": "period_mismatch",
+      "type_label": "Срок комплекта",
+      "severity": "warning",
+      "severity_label": "Важно",
+      "confidence": 0.92,
+      "title": "Срок комплекта в документах не совпадает",
+      "explanation": "01_zayavka.docx: период до 30.04.2024. 02_kalkulyatsiya.xlsx: период до 30.04.2024. 04_otchet.docx: период до 15.05.2024. 04_otchet.docx: работы завершены 15.05.2024.",
+      "recommendation": "Если работы вышли за срок заявки, к отчёту нужно согласование переноса.",
+      "item_id": null,
+      "amount_gap": null,
+      "locations": [
+        {
+          "page": null,
+          "document": "01_zayavka.docx",
+          "role": "application",
+          "role_label": "Заявка",
+          "label": "фрагмент 6",
+          "excerpt": "Период выполнения: 01.03.2024 — 30.04.2024"
+        },
+        {
+          "page": null,
+          "document": "02_kalkulyatsiya.xlsx",
+          "role": "calculation",
+          "role_label": "Калькуляция",
+          "label": "фрагмент 3",
+          "excerpt": "Период выполнения: 01.03.2024 — 30.04.2024. Ставка часа: 2 000 руб."
+        },
+        {
+          "page": null,
+          "document": "04_otchet.docx",
+          "role": "report",
+          "role_label": "Отчёт",
+          "label": "фрагмент 5",
+          "excerpt": "Период выполнения: 01.03.2024 — 15.05.2024"
+        },
+        {
+          "page": null,
+          "document": "04_otchet.docx",
+          "role": "report",
+          "role_label": "Отчёт",
+          "label": "фрагмент 6",
+          "excerpt": "Работы завершены: 15.05.2024"
+        }
+      ],
+      "lexical_score": null,
+      "semantic_score": null,
+      "judgment": null,
+      "quotes": [],
+      "id": "f-22"
+    },
+    {
+      "type": "requirement_gap",
+      "type_label": "Требование",
+      "severity": "warning",
+      "severity_label": "Важно",
+      "confidence": 0.84,
+      "title": "Не закрыто: Выгрузка XLSX должна содержать поля: код склада, номенклатура, остаток, расхождение",
+      "explanation": "Постановка требует: «Выгрузка XLSX должна содержать поля: код склада, номенклатура, остаток, расхождение». Ближайший фрагмент отчёта (близость слов 15 из 100): «По результатам обследования описаны процессы приёмки, размещения и отгрузки.».",
+      "recommendation": "Найдите в отчёте результат по этому пункту или зафиксируйте, что требование не закрыто.",
+      "item_id": null,
+      "amount_gap": null,
+      "locations": [
+        {
+          "page": null,
+          "document": "03_postanovka.docx",
+          "role": "specification",
+          "role_label": "Постановка задач",
+          "label": "фрагмент 12",
+          "excerpt": "5. Выгрузка XLSX должна содержать поля: код склада, номенклатура, остаток, расхождение."
+        },
+        {
+          "document": "04_otchet.docx",
+          "role": "report",
+          "role_label": "Отчёт",
+          "label": "фрагмент 10",
+          "excerpt": "По результатам обследования описаны процессы приёмки, размещения и отгрузки."
+        }
+      ],
+      "lexical_score": 15.29,
+      "semantic_score": 84.23,
+      "judgment": null,
+      "quotes": [],
+      "id": "f-23"
+    },
+    {
+      "type": "requirement_gap",
+      "type_label": "Требование",
+      "severity": "warning",
+      "severity_label": "Важно",
+      "confidence": 0.84,
+      "title": "Не закрыто: Матрица ролей пользователей с разграничением прав на просмотр и выгрузку",
+      "explanation": "Постановка требует: «Матрица ролей пользователей с разграничением прав на просмотр и выгрузку». Ближайший фрагмент отчёта (близость слов 19 из 100): «По результатам обследования описаны процессы приёмки, размещения и отгрузки.».",
+      "recommendation": "Найдите в отчёте результат по этому пункту или зафиксируйте, что требование не закрыто.",
+      "item_id": null,
+      "amount_gap": null,
+      "locations": [
+        {
+          "page": null,
+          "document": "03_postanovka.docx",
+          "role": "specification",
+          "role_label": "Постановка задач",
+          "label": "фрагмент 8",
+          "excerpt": "1. Матрица ролей пользователей с разграничением прав на просмотр и выгрузку."
+        },
+        {
+          "document": "04_otchet.docx",
+          "role": "report",
+          "role_label": "Отчёт",
+          "label": "фрагмент 10",
+          "excerpt": "По результатам обследования описаны процессы приёмки, размещения и отгрузки."
+        }
+      ],
+      "lexical_score": 19.11,
+      "semantic_score": 83.08,
+      "judgment": null,
+      "quotes": [],
+      "id": "f-24"
+    },
+    {
+      "type": "requirement_gap",
+      "type_label": "Требование",
+      "severity": "warning",
+      "severity_label": "Важно",
+      "confidence": 0.84,
+      "title": "Не закрыто: Руководство пользователя и инструкция администратора",
+      "explanation": "Постановка требует: «Руководство пользователя и инструкция администратора». Ближайший фрагмент отчёта (близость слов 15 из 100): «Эксплуатационная документация передана заказчику.».",
+      "recommendation": "Найдите в отчёте результат по этому пункту или зафиксируйте, что требование не закрыто.",
+      "item_id": "T-06",
+      "amount_gap": null,
+      "locations": [
+        {
+          "page": null,
+          "document": "03_postanovka.docx",
+          "role": "specification",
+          "role_label": "Постановка задач",
+          "label": "таблица 1, строка 7",
+          "excerpt": "T-06 · Подготовка эксплуатационной документации · Документация · 30.04.2024 · Руководство пользователя и инструкция администратора"
+        },
+        {
+          "document": "04_otchet.docx",
+          "role": "report",
+          "role_label": "Отчёт",
+          "label": "фрагмент 15",
+          "excerpt": "Эксплуатационная документация передана заказчику."
+        }
+      ],
+      "lexical_score": 15.3,
+      "semantic_score": 83.78,
+      "judgment": null,
+      "quotes": [],
+      "id": "f-25"
+    }
+  ],
+  "tasks": [
+    {
+      "item_id": "T-01",
+      "title": "Обследование процессов складского учёта",
+      "presence": {
+        "application": true,
+        "calculation": true,
+        "specification": true,
+        "report": true
+      },
+      "names": {
+        "application": "Обследование процессов складского учёта",
+        "calculation": "Обследование процессов складского учёта",
+        "specification": "Обследование процессов складского учёта",
+        "report": "Обследование процессов складского учёта"
+      },
+      "hours": {
+        "application": "40",
+        "calculation": "40",
+        "report": "36"
+      },
+      "costs": {
+        "calculation": "80 000 ₽",
+        "report": "72 000 ₽"
+      },
+      "categories": {
+        "application": "Аналитика",
+        "calculation": "Аналитика",
+        "specification": "Аналитика",
+        "report": "Разработка"
+      },
+      "deadlines": {
+        "application": "15.03.2024",
+        "calculation": "15.03.2024",
+        "specification": "15.03.2024",
+        "report": "15.03.2024"
+      },
+      "finding_ids": [
+        "f-13",
+        "f-18"
+      ]
+    },
+    {
+      "item_id": "T-02",
+      "title": "Проектирование интеграции с учётной системой",
+      "presence": {
+        "application": true,
+        "calculation": true,
+        "specification": true,
+        "report": true
+      },
+      "names": {
+        "application": "Проектирование интеграции с учётной системой",
+        "calculation": "Проектирование интеграции с учётной системой",
+        "specification": "Проектирование интеграции с учётной системой",
+        "report": "Подключение склада к учётной системе заказчика"
+      },
+      "hours": {
+        "application": "12",
+        "calculation": "12",
+        "report": "12"
+      },
+      "costs": {
+        "calculation": "30 000 ₽",
+        "report": "24 000 ₽"
+      },
+      "categories": {
+        "application": "Проектирование",
+        "calculation": "Проектирование",
+        "specification": "Проектирование",
+        "report": "Проектирование"
+      },
+      "deadlines": {
+        "application": "29.03.2024",
+        "calculation": "29.03.2024",
+        "specification": "29.03.2024",
+        "report": "29.03.2024"
+      },
+      "finding_ids": [
+        "f-01",
+        "f-03",
+        "f-20"
+      ]
+    },
+    {
+      "item_id": "T-03",
+      "title": "Разработка отчётных форм и реестра расхождений",
+      "presence": {
+        "application": true,
+        "calculation": true,
+        "specification": true,
+        "report": true
+      },
+      "names": {
+        "application": "Разработка отчётных форм и реестра расхождений",
+        "calculation": "Разработка отчётных форм и реестра расхождений",
+        "specification": "Разработка отчётных форм и реестра расхождений",
+        "report": "Разработка отчётных форм и реестра расхождений"
+      },
+      "hours": {
+        "application": "25",
+        "calculation": "25",
+        "report": "30"
+      },
+      "costs": {
+        "calculation": "50 000 ₽",
+        "report": "60 000 ₽"
+      },
+      "categories": {
+        "application": "Разработка",
+        "calculation": "Разработка",
+        "specification": "Разработка",
+        "report": "Разработка"
+      },
+      "deadlines": {
+        "application": "19.04.2024",
+        "calculation": "19.04.2024",
+        "specification": "12.04.2024",
+        "report": "19.04.2024"
+      },
+      "finding_ids": [
+        "f-14",
+        "f-19"
+      ]
+    },
+    {
+      "item_id": "T-04",
+      "title": "Нагрузочное тестирование обмена данными",
+      "presence": {
+        "application": true,
+        "calculation": true,
+        "specification": true,
+        "report": true
+      },
+      "names": {
+        "application": "Нагрузочное тестирование обмена данными",
+        "calculation": "Нагрузочное тестирование обмена данными",
+        "specification": "Нагрузочное тестирование обмена данными",
+        "report": "Нагрузочное тестирование обмена данными"
+      },
+      "hours": {
+        "application": "5",
+        "calculation": "5",
+        "report": "5"
+      },
+      "costs": {
+        "calculation": "15 000 ₽",
+        "report": "10 000 ₽"
+      },
+      "categories": {
+        "application": "Тестирование",
+        "calculation": "Тестирование",
+        "specification": "Тестирование",
+        "report": "Тестирование"
+      },
+      "deadlines": {
+        "application": "26.04.2024",
+        "calculation": "26.04.2024",
+        "specification": "26.04.2024",
+        "report": "26.04.2024"
+      },
+      "finding_ids": [
+        "f-02",
+        "f-04",
+        "f-05"
+      ]
+    },
+    {
+      "item_id": "T-05",
+      "title": "Обучение ключевых пользователей",
+      "presence": {
+        "application": true,
+        "calculation": true,
+        "specification": true,
+        "report": false
+      },
+      "names": {
+        "application": "Обучение ключевых пользователей",
+        "calculation": "Обучение ключевых пользователей",
+        "specification": "Обучение ключевых пользователей"
+      },
+      "hours": {
+        "application": "16",
+        "calculation": "16"
+      },
+      "costs": {
+        "calculation": "32 000 ₽"
+      },
+      "categories": {
+        "application": "Обучение",
+        "calculation": "Обучение",
+        "specification": "Обучение"
+      },
+      "deadlines": {
+        "application": "30.04.2024",
+        "calculation": "30.04.2024",
+        "specification": "30.04.2024"
+      },
+      "finding_ids": [
+        "f-11"
+      ]
+    },
+    {
+      "item_id": "T-06",
+      "title": "Подготовка эксплуатационной документации",
+      "presence": {
+        "application": true,
+        "calculation": true,
+        "specification": true,
+        "report": true
+      },
+      "names": {
+        "application": "Подготовка эксплуатационной документации",
+        "calculation": "Подготовка эксплуатационной документации",
+        "specification": "Подготовка эксплуатационной документации",
+        "report": "Подготовка эксплуатационной документации склада"
+      },
+      "hours": {
+        "application": "20",
+        "calculation": "20",
+        "report": "20"
+      },
+      "costs": {
+        "calculation": "40 000 ₽",
+        "report": "40 000 ₽"
+      },
+      "categories": {
+        "application": "Документация",
+        "calculation": "Документация",
+        "specification": "Документация",
+        "report": "Документация"
+      },
+      "deadlines": {
+        "application": "30.04.2024",
+        "calculation": "30.04.2024",
+        "specification": "30.04.2024",
+        "report": "30.04.2024"
+      },
+      "finding_ids": [
+        "f-25"
+      ]
+    },
+    {
+      "item_id": "T-07",
+      "title": "Настройка резервного копирования базы склада",
+      "presence": {
+        "application": false,
+        "calculation": false,
+        "specification": false,
+        "report": true
+      },
+      "names": {
+        "report": "Настройка резервного копирования базы склада"
+      },
+      "hours": {
+        "report": "8"
+      },
+      "costs": {
+        "report": "16 000 ₽"
+      },
+      "categories": {
+        "report": "Сопровождение"
+      },
+      "deadlines": {
+        "report": "15.05.2024"
+      },
+      "finding_ids": [
+        "f-17"
+      ]
+    }
+  ],
+  "expenses": [
+    {
+      "name": "Командировка в Казань, проезд",
+      "amount": 8450.0,
+      "proof": "receipt_train.pdf",
+      "document": "05_rashody.xlsx",
+      "approved_match": "Проезд в командировке",
+      "match_score": 81.63265306122449,
+      "semantic_score": 87.03,
+      "evidence_amount": 8450.0,
+      "evidence_document": "receipt_train.pdf"
+    },
+    {
+      "name": "Командировка в Казань, гостиница",
+      "amount": 12600.0,
+      "proof": "receipt_hotel.pdf",
+      "document": "05_rashody.xlsx",
+      "approved_match": "Проживание в командировке",
+      "match_score": 50.0,
+      "semantic_score": 84.28,
+      "evidence_amount": 12600.0,
+      "evidence_document": "receipt_hotel.pdf"
+    },
+    {
+      "name": "Лицензия на тестовый контур",
+      "amount": 18000.0,
+      "proof": null,
+      "document": "05_rashody.xlsx",
+      "approved_match": null,
+      "match_score": 29.16666666666667,
+      "semantic_score": 82.31,
+      "evidence_amount": null,
+      "evidence_document": null
+    },
+    {
+      "name": "Канцтовары для обучения",
+      "amount": 2300.0,
+      "proof": "receipt_shop.png",
+      "document": "05_rashody.xlsx",
+      "approved_match": "Канцтовары и раздаточные материалы",
+      "match_score": 60.60606060606061,
+      "semantic_score": 91.09,
+      "evidence_amount": 2300.0,
+      "evidence_document": "receipt_shop.png"
+    },
+    {
+      "name": "Проезд на такси до площадки заказчика",
+      "amount": 8450.0,
+      "proof": "receipt_train.pdf",
+      "document": "05_rashody.xlsx",
+      "approved_match": "Проезд в командировке",
+      "match_score": 48.275862068965516,
+      "semantic_score": 84.36,
+      "evidence_amount": 8450.0,
+      "evidence_document": "receipt_train.pdf"
+    },
+    {
+      "name": "Представительские расходы",
+      "amount": 15000.0,
+      "proof": "receipt_rep.pdf",
+      "document": "05_rashody.xlsx",
+      "approved_match": null,
+      "match_score": 33.89830508474576,
+      "semantic_score": 82.93,
+      "evidence_amount": 9000.0,
+      "evidence_document": "receipt_rep.pdf"
+    }
+  ],
+  "documents": [
+    {
+      "name": "01_zayavka.docx",
+      "role": "application",
+      "role_label": "Заявка",
+      "error": null,
+      "paragraphs": [
+        "Заявка на выполнение работ",
+        "Заявка № З-2024-118",
+        "к договору № Д-44/2024 от 20.02.2024",
+        "Заказчик: АО «Северная логистика»",
+        "Подрядчик: ООО «Контур Аналитика»",
+        "Период выполнения: 01.03.2024 — 30.04.2024",
+        "Ставка часа: 2 000 руб.",
+        "Итоговая стоимость заявки: 236 000 руб.",
+        "Предмет заявки — обследование складского учёта, проектирование интеграции, разработка отчётных форм, тестирование обмена, обучение пользователей и подготовка документации.",
+        "Заказчик и подрядчик согласовали состав работ и оценку трудоёмкости до начала работ."
+      ],
+      "tables": [
+        {
+          "title": "Таблица 1",
+          "headers": [
+            "Код",
+            "Наименование работ",
+            "Категория",
+            "Срок выполнения",
+            "Трудоёмкость, ч"
+          ],
+          "rows": [
+            [
+              "T-01",
+              "Обследование процессов складского учёта",
+              "Аналитика",
+              "15.03.2024",
+              "40"
+            ],
+            [
+              "T-02",
+              "Проектирование интеграции с учётной системой",
+              "Проектирование",
+              "29.03.2024",
+              "12"
+            ],
+            [
+              "T-03",
+              "Разработка отчётных форм и реестра расхождений",
+              "Разработка",
+              "19.04.2024",
+              "25"
+            ],
+            [
+              "T-04",
+              "Нагрузочное тестирование обмена данными",
+              "Тестирование",
+              "26.04.2024",
+              "5"
+            ],
+            [
+              "T-05",
+              "Обучение ключевых пользователей",
+              "Обучение",
+              "30.04.2024",
+              "16"
+            ],
+            [
+              "T-06",
+              "Подготовка эксплуатационной документации",
+              "Документация",
+              "30.04.2024",
+              "20"
+            ]
+          ]
+        }
+      ],
+      "application_numbers": [
+        "З-2024-118"
+      ],
+      "contract_numbers": [
+        "Д-44/2024"
+      ]
+    },
+    {
+      "name": "02_kalkulyatsiya.xlsx",
+      "role": "calculation",
+      "role_label": "Калькуляция",
+      "error": null,
+      "paragraphs": [
+        "Калькуляция стоимости работ",
+        "Заявка № З-2024-118. Договор № Д-44/2024. Заказчик: АО «Северная логистика». Подрядчик: ООО «Контур Аналитика».",
+        "Период выполнения: 01.03.2024 — 30.04.2024. Ставка часа: 2 000 руб.",
+        "Код | Наименование работ | Категория | Срок выполнения | Трудозатраты, чел.-ч | Стоимость чел.-часа, руб. | Стоимость, руб.",
+        "T-01 | Обследование процессов складского учёта | Аналитика | 15.03.2024 | 40 | 2000 | 80000",
+        "T-02 | Проектирование интеграции с учётной системой | Проектирование | 29.03.2024 | 12 | 2000 | 30000",
+        "T-03 | Разработка отчётных форм и реестра расхождений | Разработка | 19.04.2024 | 25 | 2000 | 50000",
+        "T-04 | Нагрузочное тестирование обмена данными | Тестирование | 26.04.2024 | 5 | 2000 | 15000",
+        "T-05 | Обучение ключевых пользователей | Обучение | 30.04.2024 | 16 | 2000 | 32000",
+        "T-06 | Подготовка эксплуатационной документации | Документация | 30.04.2024 | 20 | 2000 | 40000"
+      ],
+      "tables": [
+        {
+          "title": "Калькуляция",
+          "headers": [
+            "Код",
+            "Наименование работ",
+            "Категория",
+            "Срок выполнения",
+            "Трудозатраты, чел.-ч",
+            "Стоимость чел.-часа, руб.",
+            "Стоимость, руб."
+          ],
+          "rows": [
+            [
+              "T-01",
+              "Обследование процессов складского учёта",
+              "Аналитика",
+              "15.03.2024",
+              "40",
+              "2000",
+              "80000"
+            ],
+            [
+              "T-02",
+              "Проектирование интеграции с учётной системой",
+              "Проектирование",
+              "29.03.2024",
+              "12",
+              "2000",
+              "30000"
+            ],
+            [
+              "T-03",
+              "Разработка отчётных форм и реестра расхождений",
+              "Разработка",
+              "19.04.2024",
+              "25",
+              "2000",
+              "50000"
+            ],
+            [
+              "T-04",
+              "Нагрузочное тестирование обмена данными",
+              "Тестирование",
+              "26.04.2024",
+              "5",
+              "2000",
+              "15000"
+            ],
+            [
+              "T-05",
+              "Обучение ключевых пользователей",
+              "Обучение",
+              "30.04.2024",
+              "16",
+              "2000",
+              "32000"
+            ],
+            [
+              "T-06",
+              "Подготовка эксплуатационной документации",
+              "Документация",
+              "30.04.2024",
+              "20",
+              "2000",
+              "40000"
+            ],
+            [
+              "",
+              "Итого",
+              "",
+              "",
+              "118",
+              "",
+              "240000"
+            ]
+          ]
+        },
+        {
+          "title": "Возмещаемые",
+          "headers": [
+            "Статья",
+            "Лимит, руб."
+          ],
+          "rows": [
+            [
+              "Проезд в командировке",
+              "15000"
+            ],
+            [
+              "Проживание в командировке",
+              "15000"
+            ],
+            [
+              "Канцтовары и раздаточные материалы",
+              "5000"
+            ]
+          ]
+        }
+      ],
+      "application_numbers": [
+        "З-2024-118"
+      ],
+      "contract_numbers": [
+        "Д-44/2024"
+      ]
+    },
+    {
+      "name": "03_postanovka.docx",
+      "role": "specification",
+      "role_label": "Постановка задач",
+      "error": null,
+      "paragraphs": [
+        "Постановка задач",
+        "По заявке № З-2024-118",
+        "К договору № Д-44/2024",
+        "Заказчик: АО «Северная логистика»",
+        "Подрядчик: ООО «Контур Аналитика»",
+        "Ниже зафиксированы работы, категории, сроки и ожидаемый результат по каждой задаче.",
+        "Общие требования к результату",
+        "1. Матрица ролей пользователей с разграничением прав на просмотр и выгрузку.",
+        "2. Реестр расхождений между складским и бухгалтерским учётом.",
+        "3. Схема интеграции с учётной системой."
+      ],
+      "tables": [
+        {
+          "title": "Таблица 1",
+          "headers": [
+            "Код",
+            "Наименование задачи",
+            "Категория",
+            "Срок выполнения",
+            "Требование к результату"
+          ],
+          "rows": [
+            [
+              "T-01",
+              "Обследование процессов складского учёта",
+              "Аналитика",
+              "15.03.2024",
+              "Описание фактических процессов склада и перечень разрывов учёта"
+            ],
+            [
+              "T-02",
+              "Проектирование интеграции с учётной системой",
+              "Проектирование",
+              "29.03.2024",
+              "Схема интеграции и перечень передаваемых сущностей"
+            ],
+            [
+              "T-03",
+              "Разработка отчётных форм и реестра расхождений",
+              "Разработка",
+              "12.04.2024",
+              "Отчётные формы и реестр расхождений в формате XLSX"
+            ],
+            [
+              "T-04",
+              "Нагрузочное тестирование обмена данными",
+              "Тестирование",
+              "26.04.2024",
+              "Протокол нагрузочного теста обмена"
+            ],
+            [
+              "T-05",
+              "Обучение ключевых пользователей",
+              "Обучение",
+              "30.04.2024",
+              "Лист ознакомления и сценарий обучения"
+            ],
+            [
+              "T-06",
+              "Подготовка эксплуатационной документации",
+              "Документация",
+              "30.04.2024",
+              "Руководство пользователя и инструкция администратора"
+            ]
+          ]
+        }
+      ],
+      "application_numbers": [
+        "З-2024-118"
+      ],
+      "contract_numbers": [
+        "Д-44/2024"
+      ]
+    },
+    {
+      "name": "04_otchet.docx",
+      "role": "report",
+      "role_label": "Отчёт",
+      "error": null,
+      "paragraphs": [
+        "Содержательный отчёт подрядчика",
+        "ООО «Контур Аналитика»",
+        "Заявка № З-2024-181",
+        "Договор № Д-45/2024",
+        "Период выполнения: 01.03.2024 — 15.05.2024",
+        "Работы завершены: 15.05.2024",
+        "Ставка часа: 2 000 руб.",
+        "Сведения о выполненных работах",
+        "Полученные результаты",
+        "По результатам обследования описаны процессы приёмки, размещения и отгрузки."
+      ],
+      "tables": [
+        {
+          "title": "Таблица 1",
+          "headers": [
+            "Код",
+            "Наименование работ",
+            "Категория",
+            "Срок выполнения",
+            "Трудоёмкость, ч",
+            "Ставка, руб/ч",
+            "Стоимость, руб"
+          ],
+          "rows": [
+            [
+              "T-01",
+              "Обследование процессов складского учёта",
+              "Разработка",
+              "15.03.2024",
+              "36",
+              "2 000",
+              "72 000"
+            ],
+            [
+              "T-02",
+              "Подключение склада к учётной системе заказчика",
+              "Проектирование",
+              "29.03.2024",
+              "12",
+              "2 000",
+              "24 000"
+            ],
+            [
+              "T-03",
+              "Разработка отчётных форм и реестра расхождений",
+              "Разработка",
+              "19.04.2024",
+              "30",
+              "2 000",
+              "60 000"
+            ],
+            [
+              "T-04",
+              "Нагрузочное тестирование обмена данными",
+              "Тестирование",
+              "26.04.2024",
+              "5",
+              "2 000",
+              "10 000"
+            ],
+            [
+              "T-04",
+              "Нагрузочное тестирование обмена данными",
+              "Тестирование",
+              "26.04.2024",
+              "5",
+              "2 000",
+              "10 000"
+            ],
+            [
+              "T-06",
+              "Подготовка эксплуатационной документации склада",
+              "Документация",
+              "30.04.2024",
+              "20",
+              "2 000",
+              "40 000"
+            ],
+            [
+              "T-07",
+              "Настройка резервного копирования базы склада",
+              "Сопровождение",
+              "15.05.2024",
+              "8",
+              "2 000",
+              "16 000"
+            ],
+            [
+              "",
+              "Итого",
+              "",
+              "",
+              "",
+              "",
+              "232 000"
+            ]
+          ]
+        }
+      ],
+      "application_numbers": [
+        "З-2024-181"
+      ],
+      "contract_numbers": [
+        "Д-45/2024"
+      ]
+    },
+    {
+      "name": "05_rashody.xlsx",
+      "role": "expenses",
+      "role_label": "Расходы",
+      "error": null,
+      "paragraphs": [
+        "Таблица расходов по заявке № З-2024-118",
+        "Подрядчик: ООО «Контур Аналитика». Возмещаемые расходы сверх стоимости работ.",
+        "№ | Статья расхода | Сумма, руб. | Подтверждение",
+        "1 | Командировка в Казань, проезд | 8450 | receipt_train.pdf",
+        "2 | Командировка в Казань, гостиница | 12600 | receipt_hotel.pdf",
+        "3 | Лицензия на тестовый контур | 18000",
+        "4 | Канцтовары для обучения | 2300 | receipt_shop.png",
+        "5 | Проезд на такси до площадки заказчика | 8450 | receipt_train.pdf",
+        "6 | Представительские расходы | 15000 | receipt_rep.pdf"
+      ],
+      "tables": [
+        {
+          "title": "Расходы",
+          "headers": [
+            "№",
+            "Статья расхода",
+            "Сумма, руб.",
+            "Подтверждение"
+          ],
+          "rows": [
+            [
+              "1",
+              "Командировка в Казань, проезд",
+              "8450",
+              "receipt_train.pdf"
+            ],
+            [
+              "2",
+              "Командировка в Казань, гостиница",
+              "12600",
+              "receipt_hotel.pdf"
+            ],
+            [
+              "3",
+              "Лицензия на тестовый контур",
+              "18000",
+              ""
+            ],
+            [
+              "4",
+              "Канцтовары для обучения",
+              "2300",
+              "receipt_shop.png"
+            ],
+            [
+              "5",
+              "Проезд на такси до площадки заказчика",
+              "8450",
+              "receipt_train.pdf"
+            ],
+            [
+              "6",
+              "Представительские расходы",
+              "15000",
+              "receipt_rep.pdf"
+            ]
+          ]
+        }
+      ],
+      "application_numbers": [
+        "З-2024-118"
+      ],
+      "contract_numbers": []
+    },
+    {
+      "name": "receipt_hotel.pdf",
+      "role": "evidence",
+      "role_label": "Подтверждение",
+      "error": null,
+      "paragraphs": [
+        "Счёт за проживание",
+        "Гостиница «Волга», г. Казань",
+        "Период проживания: 11.03.2024 — 14.03.2024",
+        "Гость: сотрудник ООО «Контур Аналитика»",
+        "Итого к оплате: 12 600,00 руб."
+      ],
+      "tables": [],
+      "application_numbers": [],
+      "contract_numbers": []
+    },
+    {
+      "name": "receipt_rep.pdf",
+      "role": "evidence",
+      "role_label": "Подтверждение",
+      "error": null,
+      "paragraphs": [
+        "Счёт",
+        "Назначение: деловой ужин",
+        "Дата: 12.03.2024",
+        "Плательщик: ООО «Контур Аналитика»",
+        "Итого к оплате: 9 000,00 руб."
+      ],
+      "tables": [],
+      "application_numbers": [],
+      "contract_numbers": []
+    },
+    {
+      "name": "receipt_shop.png",
+      "role": "evidence",
+      "role_label": "Подтверждение",
+      "error": null,
+      "paragraphs": [
+        "Кассовый чек",
+        "Магазин «Канцлайн»",
+        "г. Москва, ул. Складская, 7",
+        "дата: 02.04.2024 13:40",
+        "Бумага А4",
+        "1 200,00",
+        "Папки-регистраторы 740,00",
+        "ручки",
+        "360,00",
+        "Итого: 2 300,00 руб."
+      ],
+      "tables": [],
+      "application_numbers": [],
+      "contract_numbers": []
+    },
+    {
+      "name": "receipt_shop_recolor.png",
+      "role": "evidence",
+      "role_label": "Подтверждение",
+      "error": null,
+      "paragraphs": [
+        "Кассовый чек",
+        "Магазин «Канцлайн»",
+        "г. Москва, ул. Складская, 7",
+        "дата: 02.04.2024 13:40",
+        "Бумага А4",
+        "1 200,00",
+        "Папки-регистраторы 740,00",
+        "ручки",
+        "360,00",
+        "Итого: 2 300,00 руб."
+      ],
+      "tables": [],
+      "application_numbers": [],
+      "contract_numbers": []
+    },
+    {
+      "name": "receipt_train.pdf",
+      "role": "evidence",
+      "role_label": "Подтверждение",
+      "error": null,
+      "paragraphs": [
+        "Квитанция электронного билета",
+        "Перевозчик: Северная пассажирская компания",
+        "Маршрут: Москва — Казань",
+        "Дата поездки: 11.03.2024",
+        "Плательщик: ООО «Контур Аналитика»",
+        "Итого к оплате: 8 450,00 руб."
+      ],
+      "tables": [],
+      "application_numbers": [],
+      "contract_numbers": []
+    }
+  ],
+  "engine": {
+    "name": "rule-auditor",
+    "version": "1.1",
+    "llm": false,
+    "offline": true,
+    "checks": [
+      "Извлечение таблиц, реквизитов, сроков и требований",
+      "Сопоставление задач по коду, а при его отсутствии — по формулировке",
+      "Пересчёт строк: часы × ставка, итог, повторы и аномалии",
+      "Сверка заявки, калькуляции, постановки и отчёта",
+      "Поиск требований постановки в тексте отчёта",
+      "Расходы, подтверждающие файлы и близкие изображения"
+    ],
+    "layers": {
+      "rules": true,
+      "embeddings": true,
+      "llm": false,
+      "llm_calls": 0,
+      "llm_gray_total": 0
+    }
+  },
+  "demo": true
+}
