@@ -11,6 +11,7 @@ from app.auditor.parse import (
     map_header,
     table_kind,
 )
+from app.auditor.result_assessment import delivery_continuation, standalone_task
 from app.auditor.textutil import (
     cell_to_text,
     clip,
@@ -390,16 +391,23 @@ def _extract_prose(doc: RawDoc, facts: DocFacts) -> None:
 
 
 def _capture_requirement(doc: RawDoc, facts: DocFacts, index: int, line: str) -> None:
+    if facts.requirements:
+        previous = facts.requirements[-1]
+        if (previous.location["label"].endswith(f"фрагмент {index - 1}")
+                and delivery_continuation(previous.text, line)):
+            previous.text += " " + line.strip()
+            previous.location["excerpt"] = clip(previous.location["excerpt"] + " " + line)
+            return
     if not hasattr(doc, "_in_requirements"):
         doc._in_requirements = False  # type: ignore[attr-defined]
     if not doc._in_requirements:  # type: ignore[attr-defined]
         folded = line.lower().replace("ё", "е")
         if "требован" in folded and "результат" in folded:
             doc._in_requirements = True  # type: ignore[attr-defined]
-        return
+            return
     match = REQUIREMENT_RE.match(line)
-    if match:
-        text = match.group(1).strip()
+    text = match.group(1).strip() if match else line.strip()
+    if (match and doc._in_requirements) or standalone_task(text):  # type: ignore[attr-defined]
         if len(text) > 8:
             facts.requirements.append(Requirement(text, locate(doc, f"фрагмент {index}", line)))
         return

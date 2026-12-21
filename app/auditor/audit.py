@@ -9,6 +9,7 @@ from app.auditor.gray_zone import GrayZone
 from app.auditor.images import IMAGE_DUP_THRESHOLD, hamming
 from app.auditor.parse import ROLE_LABELS
 from app.auditor.requirement_verifier import Evidence, REASONS, verify
+from app.auditor.result_assessment import RISK_LABELS, STATUS_LABELS, assess
 from app.auditor.semantic import (
     LEXICAL_EXPENSE_LOW,
     LEXICAL_LINK_LOW,
@@ -43,6 +44,7 @@ TYPE_LABELS = {
     "extra_in_report": "Лишняя работа",
     "duplicate_item": "Повтор позиции",
     "requirement_gap": "Требование",
+    "result_risk": "Риск результата",
     "semantic_review": "Смысловая проверка",
     "identifier_mismatch": "Реквизиты",
     "expense_without_proof": "Расход без подтверждения",
@@ -103,7 +105,7 @@ def build_report(
         reference_facts = [f for f in facts_list if f.raw.role in SOURCE_ROLES]
     _check_identifiers(reference_facts, findings)
     _check_periods(reference_facts, findings)
-    _check_requirements(facts_list, findings, semantic, gray)
+    assessments = _check_requirements(facts_list, findings, semantic, gray)
     expenses = _check_expenses(facts_list, findings, semantic, gray)
     _check_images(facts_list, findings)
     from app.auditor.customer import check_customer
@@ -129,6 +131,7 @@ def build_report(
         "title": "Загруженный комплект",
         "coverage": _coverage(facts_list),
         "financial_checks": financial_checks,
+        "requirement_assessments": assessments,
         "summary": summary,
         "findings": findings,
         "tasks": tasks,
@@ -756,10 +759,38 @@ def _check_periods(facts_list: list[DocFacts], findings: list[dict]) -> None:
     )
 
 
-def _check_requirements(facts_list: list[DocFacts], findings: list[dict], semantic: SemanticIndex, gray: GrayZone) -> None:
+def _record_assessment(requirement, result, findings):
+    locations = [requirement.location]
+    for source in result.evidence:
+        if source.location not in locations:
+            locations.append(source.location)
+    status = STATUS_LABELS[result.status]
+    risk = RISK_LABELS[result.risk]
+    assessment = {
+        "requirement": requirement.text, "item_id": requirement.item_id,
+        "requirement_status": result.status, "status_label": status,
+        "compliance_reason": result.compliance_reason,
+        "risk": result.risk, "risk_label": risk, "risk_reason": result.risk_reason,
+        "metrics": result.metrics, "locations": locations,
+    }
+    fulfilled = result.status == "FULFILLED"
+    if not fulfilled or result.risk in ("critical", "warning"):
+        _add(
+            findings, type_="result_risk" if fulfilled else "requirement_gap",
+            severity="critical" if result.risk == "critical" else "warning", confidence=0.8,
+            title=f"{risk if fulfilled else status} — {clip(requirement.text, 90)}",
+            explanation=f"По ТЗ — {status.lower()}. {result.compliance_reason} {risk}. {result.risk_reason}",
+            recommendation=result.recommendation, locations=locations,
+            item_id=requirement.item_id, requirement_status=result.status,
+        )
+    return assessment
+
+
+def _check_requirements(facts_list: list[DocFacts], findings: list[dict], semantic: SemanticIndex, gray: GrayZone) -> list[dict]:
+    assessments = []
     requirements = [req for facts in facts_list for req in facts.requirements]
     if not requirements:
-        return
+        return assessments
     corpus: list[tuple[str, dict, str | None]] = []
     for facts in facts_list:
         if facts.raw.role != "report":
@@ -791,6 +822,10 @@ def _check_requirements(facts_list: list[DocFacts], findings: list[dict], semant
                      semantic.score(requirement.text, text), code)
             for text, place, code in corpus
         ]
+        result = assess(requirement.text, requirement.item_id, candidates)
+        if result is not None:
+            assessments.append(_record_assessment(requirement, result, findings))
+            continue
         best, review = verify(requirement.text, requirement.item_id, candidates)
         if review:
             source = review.evidence[0]
@@ -836,6 +871,7 @@ def _check_requirements(facts_list: list[DocFacts], findings: list[dict], semant
             lexical_score=best_score,
             semantic_score=best_semantic,
         )
+    return assessments
 
 
 def _review_requirement(findings, gray: GrayZone, demand, best_text, lexical, meaning, locations) -> None:
