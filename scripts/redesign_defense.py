@@ -1,21 +1,38 @@
 """Rebuild the defense deck with varied, editable PowerPoint layouts."""
 
 from pathlib import Path
+from html import escape
 from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import PP_ALIGN, MSO_ANCHOR
 from pptx.util import Inches, Pt
+from reportlab.pdfgen import canvas
+from reportlab.lib.colors import HexColor
+from reportlab.lib.styles import ParagraphStyle
+from reportlab.platypus import Paragraph
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
 
 OUT = Path(__file__).resolve().parents[1] / 'delivery' / 'Защита.pptx'
+PDF = OUT.with_suffix('.pdf')
 prs = Presentation()
 prs.slide_width, prs.slide_height = Inches(13.333), Inches(7.5)
+W,H=13.333*72,7.5*72
+pdfc=canvas.Canvas(str(PDF), pagesize=(W,H))
+pdfmetrics.registerFont(TTFont('Segoe',r'C:\Windows\Fonts\segoeui.ttf'))
+pdfmetrics.registerFont(TTFont('SegoeBold',r'C:\Windows\Fonts\segoeuib.ttf'))
+pdfmetrics.registerFontFamily('Segoe',normal='Segoe',bold='SegoeBold')
 
 BG = '0B1426'; PANEL = '14223A'; PANEL2 = '192A45'; WHITE = 'F4F7FC'
 MUTED = 'A9BAD3'; TEAL = '54E0CD'; BLUE = '7DA8FF'; GOLD = 'FFC56F'
 RED = 'FF8794'; EDGE = '2A3D5C'
 
 def rgb(h): return RGBColor.from_string(h)
+
+def pdf_background():
+    pdfc.setFillColor(HexColor('#'+BG))
+    pdfc.rect(0,0,W,H,stroke=0,fill=1)
 
 def rect(sl, x,y,w,h, fill=PANEL, line=None, radius=False):
     sh=sl.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE if radius else MSO_SHAPE.RECTANGLE,
@@ -26,6 +43,11 @@ def rect(sl, x,y,w,h, fill=PANEL, line=None, radius=False):
     if radius:
         try: sh.adjustments[0]=0.14
         except Exception: pass
+    pdfc.setFillColor(HexColor('#'+fill))
+    pdfc.setStrokeColor(HexColor('#'+(line or fill)))
+    pdfc.setLineWidth(.7 if line else 0)
+    if radius: pdfc.roundRect(x*72,H-(y+h)*72,w*72,h*72,9,stroke=bool(line),fill=1)
+    else: pdfc.rect(x*72,H-(y+h)*72,w*72,h*72,stroke=bool(line),fill=1)
     return sh
 
 def txt(sl, value, x,y,w,h, size=20, color=WHITE, bold=False, align=None):
@@ -37,9 +59,23 @@ def txt(sl, value, x,y,w,h, size=20, color=WHITE, bold=False, align=None):
         p.text=line; p.font.name='Aptos'; p.font.size=Pt(size); p.font.bold=bold; p.font.color.rgb=rgb(color)
         p.space_after=Pt(5)
         if align is not None:p.alignment=align
+    style=ParagraphStyle('text',fontName='SegoeBold' if bold else 'Segoe',fontSize=size,
+                         leading=size*1.14,textColor=HexColor('#'+color),
+                         alignment={PP_ALIGN.CENTER:1,PP_ALIGN.RIGHT:2}.get(align,0),
+                         spaceBefore=0,spaceAfter=0)
+    para=Paragraph(escape(value).replace('\n','<br/>'),style)
+    _,ph=para.wrap(w*72,h*72)
+    para.drawOn(pdfc,x*72,H-y*72-ph)
     return box
 
+def link(sl,label,url,x,y,w):
+    sh=txt(sl,label,x,y,w,.4,14,TEAL,True)
+    sh.click_action.hyperlink.address=url
+    pdfc.linkURL(url,(x*72,H-(y+.4)*72,(x+w)*72,H-y*72),relative=0)
+
 def base(title, n, kicker=None):
+    pdfc.showPage()
+    pdf_background()
     sl=prs.slides.add_slide(prs.slide_layouts[6]); sl.background.fill.solid(); sl.background.fill.fore_color.rgb=rgb(BG)
     rect(sl,.52,.56,.11,.44,TEAL)
     txt(sl,kicker or 'АУДИТОР ОТЧЁТНОСТИ',.83,.56,6,.25,10,TEAL,True)
@@ -57,6 +93,7 @@ def card(sl,x,y,w,h,title,body,accent=TEAL,num=None):
 
 # 1: cover
 s=prs.slides.add_slide(prs.slide_layouts[6]); s.background.fill.solid(); s.background.fill.fore_color.rgb=rgb(BG)
+pdf_background()
 rect(s,8.35,0,4.98,7.5,PANEL)
 for i,(c,t) in enumerate([(TEAL,'ДОКУМЕНТЫ'),(BLUE,'ПРОВЕРКИ'),(GOLD,'ОБЪЯСНЕНИЯ')]):
     rect(s,9.0,1.58+i*1.45,3.55,.9,PANEL2,EDGE,True)
@@ -169,7 +206,9 @@ for i,(name,role) in enumerate(members):
     txt(s,name,x+.39,y+.25,3.04,.36,17,WHITE,True);txt(s,role,x+.39,y+.79,3.0,.43,13,MUTED)
 rect(s,.85,5.66,11.62,.77,PANEL2,None,True)
 txt(s,'Выступление и демонстрация — Константин Гашев',1.14,5.86,10.9,.38,18,WHITE,True)
-txt(s,'Александр добавил модуль проверки ТЗ.',.9,6.68,11.4,.3,13,MUTED)
+link(s,'Текстовый отчёт','https://github.com/Axer-me/hackaton_auditor_final/blob/main/delivery/Итоговый_отчёт.docx',.9,6.68,2.55)
+link(s,'Материалы проекта','https://github.com/Axer-me/hackaton_auditor_final',3.65,6.68,3.0)
 
 prs.save(OUT)
-print(OUT)
+pdfc.save()
+print(OUT,PDF)
