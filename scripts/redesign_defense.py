@@ -206,8 +206,8 @@ for i,(name,role) in enumerate(members):
     txt(s,name,x+.39,y+.25,3.04,.36,17,WHITE,True);txt(s,role,x+.39,y+.79,3.0,.43,13,MUTED)
 rect(s,.85,5.66,11.62,.77,PANEL2,None,True)
 txt(s,'Выступление и демонстрация — Константин Гашев',1.14,5.86,10.9,.38,18,WHITE,True)
-link(s,'Текстовый отчёт','https://github.com/Axer-me/hackaton_auditor_final/blob/main/delivery/Итоговый_отчёт.docx',.9,6.68,2.55)
-link(s,'Материалы проекта','https://github.com/Axer-me/hackaton_auditor_final',3.65,6.68,3.0)
+link(s,'Текстовый отчёт','https://github.com/Axer-me/auditor_hackaton/blob/main/delivery/Итоговый_отчёт.docx',.9,6.68,2.55)
+link(s,'Материалы проекта','https://github.com/Axer-me/auditor_hackaton',3.65,6.68,3.0)
 
 prs.save(OUT)
 pdfc.save()
